@@ -1,0 +1,14 @@
+  Determining projects to restore...
+  All projects are up-to-date for restore.
+  Meridian.Core -> $PROJECT/src/Meridian.Core/bin/Release/net10.0/Meridian.Core.dll
+  Meridian.Storage -> $PROJECT/src/Meridian.Storage/bin/Release/net10.0-windows/Meridian.Storage.dll
+  Meridian.Protocol -> $PROJECT/src/Meridian.Protocol/bin/Release/net10.0/Meridian.Protocol.dll
+  Meridian.Desktop -> $PROJECT/src/Meridian.Desktop/bin/Release/net10.0-windows/Meridian.dll
+  Meridian.NativeHost -> $PROJECT/src/Meridian.NativeHost/bin/Release/net10.0-windows/Meridian.NativeHost.dll
+  Meridian.Tests -> $PROJECT/tests/Meridian.Tests/bin/Release/net10.0/Meridian.Tests.dll
+
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+
+Time Elapsed 00:00:18.43

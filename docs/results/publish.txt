@@ -1,0 +1,16 @@
+  Determining projects to restore...
+  Restored $PROJECT/src/Meridian.Core/Meridian.Core.csproj (in 449 ms).
+  Restored $PROJECT/src/Meridian.Protocol/Meridian.Protocol.csproj (in 448 ms).
+  Restored $PROJECT/src/Meridian.Storage/Meridian.Storage.csproj (in 509 ms).
+  Restored $PROJECT/src/Meridian.Desktop/Meridian.Desktop.csproj (in 10.69 sec).
+  Meridian.Core -> $PROJECT/src/Meridian.Core/bin/Release/net10.0/Meridian.Core.dll
+  Meridian.Storage -> $PROJECT/src/Meridian.Storage/bin/Release/net10.0-windows/Meridian.Storage.dll
+  Meridian.Protocol -> $PROJECT/src/Meridian.Protocol/bin/Release/net10.0/Meridian.Protocol.dll
+  Meridian.Desktop -> $PROJECT/src/Meridian.Desktop/bin/Release/net10.0-windows/win-x64/Meridian.dll
+  Meridian.Desktop -> $PROJECT/artifacts/preview-win-x64/
+  Determining projects to restore...
+  Restored $PROJECT/src/Meridian.NativeHost/Meridian.NativeHost.csproj (in 427 ms).
+  1 of 2 projects are up-to-date for restore.
+  Meridian.Protocol -> $PROJECT/src/Meridian.Protocol/bin/Release/net10.0/Meridian.Protocol.dll
+  Meridian.NativeHost -> $PROJECT/src/Meridian.NativeHost/bin/Release/net10.0-windows/win-x64/Meridian.NativeHost.dll
+  Meridian.NativeHost -> $PROJECT/artifacts/preview-win-x64/

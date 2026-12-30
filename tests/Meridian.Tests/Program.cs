@@ -1,0 +1,152 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Buffers.Binary;
+using Meridian.Core;
+using Meridian.Protocol;
+
+var tests = new (string, Func<Task>)[] {
+    ("segment coverage", TestRanges), ("URL and filename safety", TestNames),
+    ("segmented transfer byte integrity", () => Transfer("range")),
+    ("single stream when ranges ignored", () => Transfer("plain")),
+    ("single stream without strong validator", () => Transfer("weak")),
+    ("unknown length", () => Transfer("unknown")), ("empty file", () => Transfer("empty")),
+    ("pause and resume keeps verified parts", Resume),
+    ("changed validator discards old parts", Changed),
+    ("invalid content range never commits", InvalidRange),
+    ("redirect follows safely", () => Transfer("redirect")),
+    ("HTTPS downgrade blocked", Downgrade),
+    ("destination is never overwritten", Collision),
+    ("transient failure retries", () => Transfer("retry")),
+    ("interrupted body retries from partial bytes", () => Transfer("interrupt")),
+    ("aggregate speed limiter", Limit),
+    ("native protocol framing and size limits", Protocol)
+};
+int failed = 0;
+foreach (var (name, test) in tests) {
+    try { await test(); Console.WriteLine($"PASS {name}"); }
+    catch (Exception e) { failed++; Console.WriteLine($"FAIL {name}: {e}"); }
+}
+if (Environment.GetEnvironmentVariable("MERIDIAN_TEST_URL") is { } realUrl) {
+    try { await RealHttp(realUrl); Console.WriteLine("PASS real HTTP range transfer"); }
+    catch (Exception e) { failed++; Console.WriteLine($"FAIL real HTTP: {e}"); }
+}
+Console.WriteLine($"{tests.Length} standard tests; {failed} failures.");
+return failed == 0 ? 0 : 1;
+
+static Task TestRanges() {
+    for (long total=1;total<100;total++) for (int n=1;n<=16;n++) {
+        var parts = DownloadRules.Split(total,n); long at=0;
+        foreach(var p in parts) { Check(p.Start==at && p.End>=p.Start,"gap or overlap"); at=p.End!.Value+1; }
+        Check(at==total,"incomplete coverage");
+    }
+    return Task.CompletedTask;
+}
+static Task TestNames() {
+    foreach(var bad in new[]{"file:///C:/x", "https://user:pass@x/a", "javascript:alert(1)"}) {
+        try { DownloadRules.ValidateUrl(bad); throw new Exception("unsafe accepted"); } catch (ArgumentException) { }
+    }
+    Check(!DownloadRules.FileName("https://x/a%2Fb.zip").Contains('/'),"path escape");
+    Check(DownloadRules.FileName("https://x/CON.txt")=="_CON.txt","reserved name"); return Task.CompletedTask;
+}
+static async Task Transfer(string mode) {
+    using var fixture = new Fixture(mode);
+    using var engine = new DownloadEngine(fixture.Handler);
+    await engine.RunAsync(fixture.Job, fixture.Root, ()=>{},null,CancellationToken.None);
+    Check(File.ReadAllBytes(fixture.Job.Destination).SequenceEqual(mode=="empty"?[]:fixture.Handler.Data),"bytes differ");
+    Check(mode is "range" or "redirect" or "retry" or "interrupt" ? fixture.Job.Parts.Count==4 : fixture.Job.Parts.Count==1,"wrong segment strategy");
+}
+static async Task Resume() {
+    using var f = new Fixture("range"); using var engine = new DownloadEngine(f.Handler);
+    using var stop = new CancellationTokenSource();
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},new ImmediateProgress(p=> { if(p.Received>100000) stop.Cancel(); }),stop.Token); } catch(OperationCanceledException) { }
+    var before = Directory.GetFiles(Path.Combine(f.Root,f.Job.Id.ToString("N")),"*.part").Sum(p=>new FileInfo(p).Length);
+    Check(before>0 && before<f.Handler.Data.Length,"no partial checkpoint");
+    var sentBefore = f.Handler.BytesServed;
+    await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None);
+    Check(File.ReadAllBytes(f.Job.Destination).SequenceEqual(f.Handler.Data),"resume bytes differ");
+    Check(f.Handler.Requests.Any(x=>x.From>0 && x.From%524288!=0),"no resumed offset");
+}
+static async Task Changed() {
+    using var f=new Fixture("range"); using var engine=new DownloadEngine(f.Handler);
+    using var stop=new CancellationTokenSource();
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},new ImmediateProgress(_=>stop.Cancel()),stop.Token); } catch(OperationCanceledException) { }
+    f.Handler.Tag="\"v2\""; f.Handler.Data=Enumerable.Repeat((byte)77,f.Handler.Data.Length).ToArray();
+    await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None);
+    Check(File.ReadAllBytes(f.Job.Destination).SequenceEqual(f.Handler.Data),"mixed versions");
+}
+static async Task InvalidRange() {
+    using var f=new Fixture("bad-range"); using var engine=new DownloadEngine(f.Handler);
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None); throw new Exception("bad range accepted"); } catch(InvalidDataException) { }
+    Check(!File.Exists(f.Job.Destination),"committed corrupt file");
+}
+static async Task Downgrade() {
+    using var f=new Fixture("downgrade"); using var engine=new DownloadEngine(f.Handler);
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None); throw new Exception("downgrade accepted"); } catch(IOException) { }
+}
+static async Task Collision() {
+    using var f=new Fixture("range"); File.WriteAllText(f.Job.Destination,"original"); using var engine=new DownloadEngine(f.Handler);
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None); throw new Exception("overwrite accepted"); } catch(IOException) { }
+    Check(File.ReadAllText(f.Job.Destination)=="original","overwritten");
+}
+static async Task Limit() {
+    using var f=new Fixture("range"); f.Job.LimitBytesPerSecond=1048576;
+    using var engine=new DownloadEngine(f.Handler); var watch=System.Diagnostics.Stopwatch.StartNew();
+    await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None);
+    Check(watch.Elapsed.TotalSeconds>=1.9,"rate limit exceeded");
+}
+static async Task Protocol() {
+    using var stream=new MemoryStream(); await Wire.WriteAsync(stream,new BrowserRequest("download","https://x/file.zip"),default); stream.Position=0;
+    var message=await Wire.ReadAsync<BrowserRequest>(stream,default); Check(message.Url=="https://x/file.zip","roundtrip");
+    var bad=new byte[4]; BinaryPrimitives.WriteInt32LittleEndian(bad,20000);
+    try { await Wire.ReadAsync<BrowserRequest>(new MemoryStream(bad),default); throw new Exception("oversized frame accepted"); } catch(InvalidDataException) { }
+    try { await Wire.ReadAsync<BrowserRequest>(new MemoryStream(new byte[]{1,0}),default); throw new Exception("short header accepted"); } catch(EndOfStreamException) { }
+}
+static async Task RealHttp(string url) {
+    using var f=new Fixture("range"); f.Job.Url=url; using var engine=new DownloadEngine();
+    await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None);
+    using var client=new HttpClient(); var expected=await client.GetByteArrayAsync(url);
+    Check(File.ReadAllBytes(f.Job.Destination).SequenceEqual(expected),"real HTTP differs");
+}
+static void Check(bool ok,string message) { if(!ok) throw new Exception(message); }
+sealed class ImmediateProgress(Action<TransferProgress> report):IProgress<TransferProgress> { public void Report(TransferProgress p)=>report(p); }
+sealed class Fixture:IDisposable {
+    public string Root {get;}=Path.Combine(Path.GetTempPath(),"MeridianTests",Guid.NewGuid().ToString("N"));
+    public FakeServer Handler {get;}
+    public DownloadJob Job {get;}
+    public Fixture(string mode) { Directory.CreateDirectory(Root); Handler=new(mode); Job=new(){Url="https://fixture.test/file.zip",Destination=Path.Combine(Root,"out.bin"),Segments=4}; }
+    public void Dispose() { Directory.Delete(Root,true); }
+}
+sealed class FakeServer(string mode):HttpMessageHandler {
+    public byte[] Data {get;set;}=Enumerable.Range(0,2*1024*1024).Select(i=>(byte)(i%251)).ToArray();
+    public string Tag {get;set;}="\"v1\"";
+    public long BytesServed;
+    public System.Collections.Concurrent.ConcurrentBag<(long From,long To)> Requests {get;}=[];
+    private int failures;
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) {
+        ct.ThrowIfCancellationRequested();
+        if(mode=="downgrade" || mode=="redirect" && request.RequestUri!.Host=="fixture.test") {
+            var redirect=new HttpResponseMessage(HttpStatusCode.Found); redirect.Headers.Location=new Uri(mode=="downgrade"?"http://fixture.test/file.zip":"https://cdn.test/file.zip"); return Task.FromResult(redirect);
+        }
+        var range=request.Headers.Range?.Ranges.SingleOrDefault();
+        var probe=range?.From==0 && range?.To==0;
+        if(mode=="retry" && !probe && Interlocked.Increment(ref failures)==1) throw new HttpRequestException("transient fixture");
+        if(mode=="empty") { var empty=new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable){Content=new ByteArrayContent([])}; empty.Content.Headers.ContentRange=new ContentRangeHeaderValue(0); return Task.FromResult(empty); }
+        var ranged=range!=null && mode is not ("plain" or "unknown");
+        var from=ranged?range!.From!.Value:0; var to=ranged?range!.To!.Value:Data.Length-1;
+        Requests.Add((from,to));
+        var bytes=Data.AsSpan((int)from,(int)(to-from+1)).ToArray(); Interlocked.Add(ref BytesServed,bytes.Length);
+        var response=new HttpResponseMessage(ranged?HttpStatusCode.PartialContent:HttpStatusCode.OK) {Content=mode=="unknown"?new StreamContent(new NonSeekable(bytes)):new ByteArrayContent(bytes)};
+        if(mode=="interrupt" && !probe && Interlocked.Increment(ref failures)==1) response.Content=new StreamContent(new BrokenStream(bytes));
+        if(mode!="weak") response.Headers.ETag=EntityTagHeaderValue.Parse(Tag);
+        if(ranged) response.Content.Headers.ContentRange=new ContentRangeHeaderValue(mode=="bad-range"&&!probe?from+1:from,to,Data.Length);
+        return Task.FromResult(response);
+    }
+}
+sealed class NonSeekable(byte[] bytes):MemoryStream(bytes) { public override bool CanSeek=>false; }
+
+sealed class BrokenStream(byte[] bytes):MemoryStream(bytes) {
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer,CancellationToken ct=default) {
+        if(Position>=65536) throw new IOException("simulated broken connection");
+        return base.ReadAsync(buffer[..Math.Min(buffer.Length,65536)],ct);
+    }
+}

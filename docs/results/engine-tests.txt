@@ -1,0 +1,19 @@
+PASS segment coverage
+PASS URL and filename safety
+PASS segmented transfer byte integrity
+PASS single stream when ranges ignored
+PASS single stream without strong validator
+PASS unknown length
+PASS empty file
+PASS pause and resume keeps verified parts
+PASS changed validator discards old parts
+PASS invalid content range never commits
+PASS redirect follows safely
+PASS HTTPS downgrade blocked
+PASS destination is never overwritten
+PASS transient failure retries
+PASS interrupted body retries from partial bytes
+PASS aggregate speed limiter
+PASS native protocol framing and size limits
+PASS real HTTP range transfer
+17 standard tests; 0 failures.

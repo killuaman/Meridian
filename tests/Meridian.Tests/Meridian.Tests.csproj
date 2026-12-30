@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Meridian.Core/Meridian.Core.csproj" />
+    <ProjectReference Include="../../src/Meridian.Protocol/Meridian.Protocol.csproj" />
+  </ItemGroup>
+</Project>

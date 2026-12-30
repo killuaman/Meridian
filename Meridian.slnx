@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="src/Meridian.Core/Meridian.Core.csproj" />
+  <Project Path="src/Meridian.Protocol/Meridian.Protocol.csproj" />
+  <Project Path="src/Meridian.Storage/Meridian.Storage.csproj" />
+  <Project Path="src/Meridian.Desktop/Meridian.Desktop.csproj" />
+  <Project Path="src/Meridian.NativeHost/Meridian.NativeHost.csproj" />
+  <Project Path="tests/Meridian.Tests/Meridian.Tests.csproj" />
+</Solution>

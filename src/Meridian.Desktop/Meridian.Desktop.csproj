@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Meridian</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Meridian.Core/Meridian.Core.csproj" />
+    <ProjectReference Include="../Meridian.Storage/Meridian.Storage.csproj" />
+    <ProjectReference Include="../Meridian.Protocol/Meridian.Protocol.csproj" />
+  </ItemGroup>
+</Project>
