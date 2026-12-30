@@ -2,6 +2,9 @@ namespace Meridian.Core;
 public enum DownloadState { Queued, Downloading, Paused, Completed, Failed, Cancelled }
 public sealed class DownloadJob
 {
+    public string? ExpectedHash { get; set; }
+    public string? ActualHash { get; set; }
+    public string Queue { get; set; } = "Default";
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Url { get; set; } = "";
     public string Destination { get; set; } = "";

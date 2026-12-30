@@ -19,6 +19,9 @@ var tests = new (string, Func<Task>)[] {
     ("transient failure retries", () => Transfer("retry")),
     ("interrupted body retries from partial bytes", () => Transfer("interrupt")),
     ("aggregate speed limiter", Limit),
+    ("hash verified before commit", () => Integrity(false)),
+    ("checksum mismatch blocks rename", () => Integrity(true)),
+    ("parallel downloads", () => Task.WhenAll(Transfer("plain"), Transfer("range"))),
     ("native protocol framing and size limits", Protocol)
 };
 int failed = 0;
@@ -54,6 +57,15 @@ static async Task Transfer(string mode) {
     await engine.RunAsync(fixture.Job, fixture.Root, ()=>{},null,CancellationToken.None);
     Check(File.ReadAllBytes(fixture.Job.Destination).SequenceEqual(mode=="empty"?[]:fixture.Handler.Data),"bytes differ");
     Check(mode is "range" or "redirect" or "retry" or "interrupt" ? fixture.Job.Parts.Count==4 : fixture.Job.Parts.Count==1,"wrong segment strategy");
+}
+static async Task Integrity(bool mismatch)
+{
+    using var f = new Fixture("range");
+    using var engine = new DownloadEngine(f.Handler);
+    f.Job.ExpectedHash = mismatch ? new string('0',64) : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(f.Handler.Data));
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None); }
+    catch (ChecksumException) when (mismatch) { Check(!File.Exists(f.Job.Destination),"bad file committed"); return; }
+    Check(!mismatch && f.Job.ActualHash == f.Job.ExpectedHash,"hash verification");
 }
 static async Task Resume() {
     using var f = new Fixture("range"); using var engine = new DownloadEngine(f.Handler);
