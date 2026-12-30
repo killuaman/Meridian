@@ -90,9 +90,9 @@ Chrome requires user installation of the extension; the installer does not silen
 4. Click the toolbar icon to review direct file and media links. Choose Settings. Enable automatic interception and set excluded hostnames.
 5. Click a direct `.zip`, `.7z`, `.rar`, `.gz`, `.tar`, `.iso`, `.exe`, `.msi`, `.pdf`, `.mp4`, `.mkv`, `.webm`, `.mp3`, `.flac`, or `.wav` link. Accept the native dialog to queue it.
 
-The 0.4.2 extension shows a compact download button below the main visible video when there is room. Refresh existing tabs after updating. Click the arrow icon for direct MP4, WebM or MKV files, or open the chevron menu to select a source or hide the button. Confirm the file in Meridian. Turn off **Show Meridian below videos** in extension settings to disable it everywhere.
+The 0.4.3 extension places a slim, labeled bar outside the main video on top-level pages. Refresh existing tabs after updating. Choose **Download video** for direct MP4, WebM or MKV files, or use the chevron to select a source. Confirm the file in Meridian. The close button dismisses the bar for this video. Turn off **Show Meridian beside videos** in extension settings to disable it everywhere.
 
-Fullscreen players and streams such as YouTube blob URLs get no Meridian control. Website exclusions apply to the page and file destination. Only download files you have permission to save.
+For streams without a direct file, the bar can point to YouTube's own Download control or open a mini player when available. It hides during fullscreen playback or when no outside space fits. Website exclusions apply to the page and file destination. Only download files you have permission to save.
 
 Automatic interception is off by default. It does not intercept Chrome's entire download subsystem. Forms/POST, blob/data URLs, JS-generated downloads, streaming playlists, modified clicks, new-tab links and iframes are outside this MVP. The app cannot identify every link that requires browser authentication: such transfers may fail with 401/403 or return a login page. Exclude these websites and use Chrome. The bridge never transfers cookies, bearer headers, POST bodies or credentials.
 

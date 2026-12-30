@@ -13,20 +13,28 @@
   };
   make('style', root, `
     :host {all:initial;position:fixed!important;z-index:2147483647!important;direction:ltr!important}
-    section {display:flex;flex-direction:row-reverse;align-items:start;gap:5px;width:max-content;
-      font:12px/1.3 "Segoe UI",sans-serif;color:#f6f7ff}
-    header,aside {background:#191b29;border:1px solid #46495e;border-radius:9px;padding:2px}
-    header {display:flex;align-items:center}
-    button {display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:none;border:0;
-      color:#c6c9dd;font:600 12px "Segoe UI",sans-serif;border-radius:6px;height:24px;padding:0 3px}
-    button:hover {background:#ffffff18;color:white} button:focus-visible {outline:2px solid #bbb7ff;outline-offset:-2px}
-    button.primary {background:linear-gradient(125deg,#6759ee,#4c40ce);color:white;width:26px}
-    button.primary:hover {filter:brightness(1.14)}
-    svg {width:14px;height:14px}
-    aside {width:166px;max-height:144px;overflow:auto;overscroll-behavior:contain}
+    section {width:224px;font:12px/1.3 "Segoe UI",sans-serif;color:#f6f7ff}
+    header,aside {border:1px solid #56576e;border-radius:8px;background:#191b29;box-shadow:0 2px 5px #08091830}
+    header {display:flex;height:24px;align-items:center;overflow:hidden;background:linear-gradient(#303247,#1a1c2c)}
+    button {display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:none;border:0;
+      color:#e2e2f4;font:600 12px "Segoe UI",sans-serif;height:24px;padding:0 6px}
+    button:hover {background:#ffffff18;color:white}
+    button:focus-visible {outline:2px solid #d1ccff;outline-offset:-2px}
+    .primary {flex:1;min-width:0;gap:5px;justify-content:flex-start;padding:0 7px;color:white;white-space:nowrap;
+      background:linear-gradient(110deg,#695cef,#5241cc);box-shadow:inset 0 1px #ffffff30}
+    .primary:hover {background:linear-gradient(110deg,#796efa,#6152de)}
+    .primary.stream {background:linear-gradient(110deg,#39375e,#27283e)}
+    .primary.stream svg {color:#b8b4ff}
+    .primary b {margin-left:auto;font:700 10px "Segoe UI",sans-serif;letter-spacing:.2px;
+      border-radius:4px;padding:1px 4px;background:#0c0b313d;color:#efeeff}
+    header button+button {width:27px;flex:none}
+    header button:last-child {color:#bfc0da;box-shadow:inset 1px 0 #ffffff15}
+    svg {width:14px;height:14px;flex:none}
+    aside {position:absolute;width:214px;padding:4px;overflow:auto;overscroll-behavior:contain}
+    aside button {border-radius:5px}
     p {margin:4px;color:#e2e4f7} aside button {width:100%;justify-content:space-between;padding:0 6px}
     aside button:last-child {font-weight:400;color:#bbbfd4}
-    small {font-weight:400;color:#bcbfd8;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    small {font-weight:400;color:#bcbfd8;max-width:142px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   `);
   const box = make('section', root);
   box.setAttribute('aria-label', 'Meridian video downloads');
@@ -46,8 +54,21 @@
   }
   const main = icon('Download video','M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5');
   main.className = 'primary';
-  main.title = 'Download video with Meridian';
+  const caption=make('span',main);
+  const badge=make('b',main);
+  const glyph=main.querySelector('path');
+  const arrow=glyph.getAttribute('d');
+  const nativeDownload=()=>youtube ? document.querySelector('ytd-watch-metadata ytd-download-button-renderer button:not(:disabled), ytd-watch-metadata button[aria-label="Download"]:not(:disabled)') : null;
+  function action(video) {
+    const file=files(video)[0];
+    if (file) return ['Download video',file.format,arrow];
+    if (nativeDownload()?.getClientRects().length) return ['Show download','SITE','M5 12h14m-6-6 6 6-6 6'];
+    if (document.pictureInPictureEnabled && !video.disablePictureInPicture && video.videoWidth)
+      return [document.pictureInPictureElement===video ? 'Exit mini player' : 'Mini player','STREAM','M3 18V5h18v5M10 12h11v8H10z'];
+    return ['Video options','STREAM','M5 12h.1M12 12h.1M19 12h.1'];
+  }
   const menu = icon('Choose video format','M6 9l6 6 6-6');
+  const hide=icon('Hide for this video','M6 6l12 12M18 6 6 18');
   const panel = make('aside', box);
   panel.setAttribute('aria-live','polite');
   function expand(open) {
@@ -83,15 +104,14 @@
         const player = youtube && v.closest('#movie_player');
         const r = (player || v).getBoundingClientRect();
         players.push(r);
-        if (v.readyState < 1 || dismissed.get(v) === key(v)) continue;
+        if ((!v.readyState && !files(v).length) || dismissed.get(v) === key(v)) continue;
         const w = Math.min(innerWidth,r.right)-Math.max(0,r.left);
         const h = Math.min(innerHeight,r.bottom)-Math.max(0,r.top);
         const rank = w*h*(v.paused ? 1 : 4);
         if (w >= 250 && h >= 130 && rank > score) { best=v; rect=r; score=rank; }
       }
     }
-    // Never offer an empty menu for a stream, including YouTube blob players.
-    if (!best || !files(best).length) {
+    if (!best) {
       if (!document.getElementsByTagName('video').length || !settings?.videoOverlay || document.hidden) {
         clearInterval(idle);
         idle=undefined;
@@ -108,26 +128,53 @@
     if (best !== current || next !== signature) {
       current=best; signature=next; expand(false); clearTimeout(feedback);
     }
-    const gap = 6;
-    const width = document.documentElement.clientWidth;
-    const right = Math.min(width-gap, Math.floor(rect.right));
-    const top = Math.ceil(rect.bottom)+gap;
-    // Reserve enough width for the expanded menu and avoid stacked players.
-    let room = document.documentElement.clientHeight-top-gap;
-    for (const r of players) {
-      if (r.left < right && r.right > right-229 && r.bottom > top)
-        room = Math.min(room,Math.floor(r.top)-top-gap);
-    }
-    if (room < 30 || right < 235) {
-      host.remove();
+    const [title,format,path]=action(best);
+    if (caption.textContent!==title || badge.textContent!==format) {
       expand(false);
-      return;
+      caption.textContent=title;
+      badge.textContent=format;
+      glyph.setAttribute('d',path);
+      main.classList.toggle('stream',path!==arrow);
+      main.title=path===arrow ? 'Download video with Meridian' : title + ' - No direct file';
+      main.setAttribute('aria-label',title);
+      menu.title=path===arrow ? 'Choose video format' : 'Meridian options';
+      menu.setAttribute('aria-label',menu.title);
     }
-    // Keep the panel alongside the button, entirely below the player.
-    panel.style.maxHeight = Math.min(room-6,144)+'px';
-    host.style.setProperty('right',innerWidth-right+'px','important');
+    place(rect,players);
+  }
+  // Try the lower edge first, then either side and finally the exterior upper edge.
+  function place(rect,players) {
+    const gap=6, w=224, h=26;
+    const width=document.documentElement.clientWidth, height=innerHeight;
+    const x=Math.max(gap,Math.min(Math.floor(rect.right)-w,width-w-gap));
+    const y=Math.max(gap,Math.min(Math.floor(rect.bottom)-h,height-h-gap));
+    const clear=(l,t,bh)=>l>=gap && l+w<=width-gap && t>=gap && t+bh<=height-gap &&
+      players.every(r=>l+w<=r.left || l>=r.right || t+bh<=r.top || t>=r.bottom);
+    const spots=[[x,Math.ceil(rect.bottom)+gap],[Math.ceil(rect.right)+gap,y],
+      [Math.floor(rect.left)-gap-w,y],[x,Math.floor(rect.top)-gap-h]];
+    const spot=spots.find(([l,t])=>clear(l,t,h));
+    if (!spot) {host.remove();expand(false);return;}
+    const [left,top]=spot;
+    host.style.setProperty('left',left+'px','important');
     host.style.setProperty('top',top+'px','important');
     if (!host.isConnected) document.documentElement.append(host);
+    if (panel.hidden) return;
+    // The menu can open beside the bar when vertical space is tight.
+    const slots=[[left,top+h+gap,1],[left,top-gap,-1],[left-gap-w,top,1],[left+w+gap,top,1],
+      [left-gap-w,top+h,-1],[left+w+gap,top+h,-1]];
+    for (let size=130;size>=34;size-=24) {
+      for (const [l,t,dir] of slots) {
+        const start=dir===1 ? t : t-size;
+        if (!clear(l,start,size)) continue;
+        panel.style.visibility='visible';
+        panel.style.left=l-left+'px';
+        panel.style.top=dir===1 ? t-top+'px' : 'auto';
+        panel.style.bottom=dir===1 ? 'auto' : top+h-t+'px';
+        panel.style.maxHeight=size-10+'px';
+        return;
+      }
+    }
+    expand(false);
   }
   function schedule() { if (!frame) frame=requestAnimationFrame(refresh); }
   const resize = new ResizeObserver(schedule);
@@ -142,6 +189,7 @@
     clearTimeout(feedback);
     panel.replaceChildren();
     expand(true);
+    panel.style.visibility='hidden';
     schedule();
   }
   function status(text) {
@@ -169,20 +217,37 @@
       make('small',b,item.name);
       b.onclick=e=>download(e,item.url);
     }
-    make('button',panel,'Hide for this video').onclick=()=>{
-      dismissed.set(current,key(current));
-      refresh();
-    };
+    if (!choices.length) make('p',panel,'Stream only - No direct file');
+    make('button',panel,'Hide for this video').onclick=dismiss;
   }
-  main.onclick=e=>{
-    const first=current && files(current)[0];
-    if (first) download(e,first.url);
+  function dismiss() {
+    if (!current) return;
+    dismissed.set(current,key(current));
+    refresh();
+  }
+  hide.onclick=dismiss;
+  main.onclick=async e=>{
+    if (!current || !e.isTrusted || signature!==key(current)) return;
+    const first=files(current)[0];
+    if (first) return download(e,first.url);
+    const native=nativeDownload();
+    if (native?.getClientRects().length) {
+      native.scrollIntoView({block:'center'});
+      native.focus({preventScroll:true});
+      return;
+    }
+    if (caption.textContent==='Video options') return options();
+    try {
+      if (document.pictureInPictureElement===current) await document.exitPictureInPicture();
+      else await current.requestPictureInPicture();
+      schedule();
+    } catch { status('Mini player unavailable'); }
   };
   menu.onclick=options;
 
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'){expand(false);main.focus();} });
   document.addEventListener('pointerdown',e=>{if(e.target!==host && !panel.hidden) expand(false);},true);
-  for(const name of ['play','pause','loadedmetadata','emptied','fullscreenchange','visibilitychange','scroll','resize'])
+  for(const name of ['play','pause','enterpictureinpicture','leavepictureinpicture','loadedmetadata','emptied','fullscreenchange','visibilitychange','scroll','resize'])
     window.addEventListener(name,schedule,{capture:true,passive:true});
   const defaults={videoOverlay:true,exclusions:[]};
   chrome.storage.onChanged.addListener((changes,area)=>{
