@@ -1,11 +1,50 @@
 {
   "manifest_version": 3,
   "name": "Meridian Download Manager",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "description": "Send direct file links to the Meridian Windows app. No cookies or login headers are collected.",
-  "permissions": ["nativeMessaging", "storage", "contextMenus"],
-  "background": {"service_worker": "background.js", "type": "module"},
-  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["content.js", "video.js"], "run_at": "document_start", "all_frames": false}],
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "contextMenus"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js",
+        "video.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    }
+  ],
   "options_page": "options.html",
-  "action": {"default_title": "Meridian", "default_popup": "picker.html"}
+  "action": {
+    "default_title": "Meridian",
+    "default_popup": "picker.html",
+    "default_icon": {
+      "16": "meridian-16.png",
+      "24": "meridian-24.png",
+      "32": "meridian-32.png",
+      "48": "meridian-48.png",
+      "64": "meridian-64.png",
+      "128": "meridian-128.png"
+    }
+  },
+  "icons": {
+    "16": "meridian-16.png",
+    "24": "meridian-24.png",
+    "32": "meridian-32.png",
+    "48": "meridian-48.png",
+    "64": "meridian-64.png",
+    "128": "meridian-128.png"
+  }
 }

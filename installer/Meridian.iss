@@ -1,5 +1,6 @@
-#define AppVersion "0.4.0"
+#define AppVersion "0.4.4"
 [Setup]
+SetupIconFile=..\src\Meridian.Desktop\Meridian.ico
 AppId={{DD3EED62-5C28-49B7-9740-4270F232C471}
 AppName=Meridian
 AppVersion={#AppVersion}

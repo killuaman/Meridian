@@ -1,6 +1,8 @@
 # Meridian
 
-An original, MIT-licensed Windows download manager. **0.4.0 Windows preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
+[Download Windows x64 installer](https://github.com/killuaman/Meridian/releases/download/v0.4.4/Meridian-Setup-0.4.4-x64.exe) · [Chrome extension ZIP](https://github.com/killuaman/Meridian/releases/download/v0.4.4/Meridian-Chrome-0.4.4.zip) · [Release notes and checksums](https://github.com/killuaman/Meridian/releases/tag/v0.4.4)
+
+An original, MIT-licensed Windows download manager. **0.4.4 Windows preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
 
 [Feature matrix](DEVELOPMENT_ROADMAP.md) · [Windows QA](docs/WINDOWS-QA.md) · [Security model](docs/SECURITY.md)
 
@@ -66,8 +68,8 @@ To create the app, extension ZIP, and Windows setup executable:
 Outputs:
 
 - `artifacts/app/Meridian.exe` — self-contained Windows app.
-- `artifacts/Meridian-Chrome-0.4.0.zip` — unpacked-extension distribution package.
-- `artifacts/Meridian-Setup-0.4.0-x64.exe` — generated only when Inno Setup succeeds.
+- `artifacts/Meridian-Chrome-0.4.4.zip` — unpacked-extension distribution package.
+- `artifacts/Meridian-Setup-0.4.4-x64.exe` — generated only when Inno Setup succeeds.
 
 There is no code signing or Web Store publication in this preview. Review dependency updates and sign the installer before a public release. The included CI workflow builds on Windows and uploads artifacts. See [Windows test results](docs/WINDOWS-QA.md) for the local fixes.
 
@@ -90,7 +92,7 @@ Chrome requires user installation of the extension; the installer does not silen
 4. Click the toolbar icon to review direct file and media links. Choose Settings. Enable automatic interception and set excluded hostnames.
 5. Click a direct `.zip`, `.7z`, `.rar`, `.gz`, `.tar`, `.iso`, `.exe`, `.msi`, `.pdf`, `.mp4`, `.mkv`, `.webm`, `.mp3`, `.flac`, or `.wav` link. Accept the native dialog to queue it.
 
-The 0.4.3 extension places a slim, labeled bar outside the main video on top-level pages. Refresh existing tabs after updating. Choose **Download video** for direct MP4, WebM or MKV files, or use the chevron to select a source. Confirm the file in Meridian. The close button dismisses the bar for this video. Turn off **Show Meridian beside videos** in extension settings to disable it everywhere.
+The 0.4.4 extension places a slim, labeled bar outside the main video on top-level pages. Refresh existing tabs after updating. Choose **Download video** for direct MP4, WebM or MKV files, or use the chevron to select a source. Confirm the file in Meridian. The close button dismisses the bar for this video. Turn off **Show Meridian beside videos** in extension settings to disable it everywhere.
 
 For streams without a direct file, the bar can point to YouTube's own Download control or open a mini player when available. It hides during fullscreen playback or when no outside space fits. Website exclusions apply to the page and file destination. Only download files you have permission to save.
 

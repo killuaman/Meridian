@@ -14,27 +14,26 @@
   make('style', root, `
     :host {all:initial;position:fixed!important;z-index:2147483647!important;direction:ltr!important}
     section {width:224px;font:12px/1.3 "Segoe UI",sans-serif;color:#f6f7ff}
-    header,aside {border:1px solid #56576e;border-radius:8px;background:#191b29;box-shadow:0 2px 5px #08091830}
-    header {display:flex;height:24px;align-items:center;overflow:hidden;background:linear-gradient(#303247,#1a1c2c)}
+    header,aside {border:1px solid #3b4357;border-radius:8px;background:#14171f;box-shadow:0 2px 6px #08091838}
+    header {display:flex;height:24px;align-items:center;overflow:hidden;background:linear-gradient(#1d222e,#14171f)}
     button {display:flex;align-items:center;justify-content:center;gap:7px;cursor:pointer;background:none;border:0;
-      color:#e2e2f4;font:600 12px "Segoe UI",sans-serif;height:24px;padding:0 6px}
-    button:hover {background:#ffffff18;color:white}
-    button:focus-visible {outline:2px solid #d1ccff;outline-offset:-2px}
-    .primary {flex:1;min-width:0;gap:5px;justify-content:flex-start;padding:0 7px;color:white;white-space:nowrap;
-      background:linear-gradient(110deg,#695cef,#5241cc);box-shadow:inset 0 1px #ffffff30}
-    .primary:hover {background:linear-gradient(110deg,#796efa,#6152de)}
-    .primary.stream {background:linear-gradient(110deg,#39375e,#27283e)}
-    .primary.stream svg {color:#b8b4ff}
+      color:#a6acbe;font:600 12px "Segoe UI",sans-serif;height:24px;padding:0 6px}
+    button:hover {background:#28344d;color:white}
+    button:focus-visible {outline:2px solid #89afff;outline-offset:-2px}
+    .primary {flex:1;min-width:0;gap:6px;justify-content:flex-start;padding:0 6px;color:#f2f3fa;white-space:nowrap}
+    .primary:hover {background:#212d46}
+    .primary svg {width:17px;height:17px}
     .primary b {margin-left:auto;font:700 10px "Segoe UI",sans-serif;letter-spacing:.2px;
-      border-radius:4px;padding:1px 4px;background:#0c0b313d;color:#efeeff}
-    header button+button {width:27px;flex:none}
-    header button:last-child {color:#bfc0da;box-shadow:inset 1px 0 #ffffff15}
+      border-radius:4px;padding:1px 4px;background:#243656;color:#abcbff}
+    .primary.stream b {background:#292f3e;color:#c4ccdd}
+    header button+button {width:27px;flex:none;box-shadow:inset 1px 0 #ffffff12}
+    header button:last-child:hover {background:#923947}
     svg {width:14px;height:14px;flex:none}
     aside {position:absolute;width:214px;padding:4px;overflow:auto;overscroll-behavior:contain}
     aside button {border-radius:5px}
-    p {margin:4px;color:#e2e4f7} aside button {width:100%;justify-content:space-between;padding:0 6px}
-    aside button:last-child {font-weight:400;color:#bbbfd4}
-    small {font-weight:400;color:#bcbfd8;max-width:142px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    p {margin:4px;color:#f2f3fa} aside button {width:100%;justify-content:space-between;padding:0 6px}
+    aside button:last-child {font-weight:400;color:#a6acbe}
+    small {font-weight:400;color:#a6acbe;max-width:142px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   `);
   const box = make('section', root);
   box.setAttribute('aria-label', 'Meridian video downloads');
@@ -52,20 +51,32 @@
     button.append(svg);
     return button;
   }
-  const main = icon('Download video','M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5');
-  main.className = 'primary';
+  const main = make('button',bar);
+  main.className='primary';
+  const ns='http://www.w3.org/2000/svg';
+  const mark=document.createElementNS(ns,'svg');
+  mark.setAttribute('viewBox','37 36 182 184');
+  mark.setAttribute('aria-hidden','true');
+  for (const [fill,d] of [
+    ['#628fff','M70 47L128 105 186 47 186 70 128 128 70 70Z M74 128L90 144 90 177 74 189Z M182 128L166 144 166 177 182 189Z'],
+    ['#f6f5f1','M47 63L128 143 209 63 209 209 193 197 193 102 128 166 63 102 63 197 47 209Z']
+  ]) {
+    const part=document.createElementNS(ns,'path');
+    part.setAttribute('d',d);
+    part.setAttribute('fill',fill);
+    mark.append(part);
+  }
+  main.append(mark);
   const caption=make('span',main);
   const badge=make('b',main);
-  const glyph=main.querySelector('path');
-  const arrow=glyph.getAttribute('d');
   const nativeDownload=()=>youtube ? document.querySelector('ytd-watch-metadata ytd-download-button-renderer button:not(:disabled), ytd-watch-metadata button[aria-label="Download"]:not(:disabled)') : null;
   function action(video) {
     const file=files(video)[0];
-    if (file) return ['Download video',file.format,arrow];
-    if (nativeDownload()?.getClientRects().length) return ['Show download','SITE','M5 12h14m-6-6 6 6-6 6'];
+    if (file) return ['Download video',file.format,true];
+    if (nativeDownload()?.getClientRects().length) return ['Show download','SITE',false];
     if (document.pictureInPictureEnabled && !video.disablePictureInPicture && video.videoWidth)
-      return [document.pictureInPictureElement===video ? 'Exit mini player' : 'Mini player','STREAM','M3 18V5h18v5M10 12h11v8H10z'];
-    return ['Video options','STREAM','M5 12h.1M12 12h.1M19 12h.1'];
+      return [document.pictureInPictureElement===video ? 'Exit mini player' : 'Mini player','STREAM',false];
+    return ['Video options','STREAM',false];
   }
   const menu = icon('Choose video format','M6 9l6 6 6-6');
   const hide=icon('Hide for this video','M6 6l12 12M18 6 6 18');
@@ -128,16 +139,15 @@
     if (best !== current || next !== signature) {
       current=best; signature=next; expand(false); clearTimeout(feedback);
     }
-    const [title,format,path]=action(best);
+    const [title,format,direct]=action(best);
     if (caption.textContent!==title || badge.textContent!==format) {
       expand(false);
       caption.textContent=title;
       badge.textContent=format;
-      glyph.setAttribute('d',path);
-      main.classList.toggle('stream',path!==arrow);
-      main.title=path===arrow ? 'Download video with Meridian' : title + ' - No direct file';
+      main.classList.toggle('stream',!direct);
+      main.title=direct ? 'Download video with Meridian' : title + ' - No direct file';
       main.setAttribute('aria-label',title);
-      menu.title=path===arrow ? 'Choose video format' : 'Meridian options';
+      menu.title=direct ? 'Choose video format' : 'Meridian options';
       menu.setAttribute('aria-label',menu.title);
     }
     place(rect,players);
