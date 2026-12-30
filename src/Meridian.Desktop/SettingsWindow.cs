@@ -35,6 +35,13 @@ public sealed class SettingsWindow : Window
         var categorize = new CheckBox { Content = "Organize new files into category folders", IsChecked = settings.Categorize }; panel.Children.Add(categorize);
         var browser = new CheckBox { Content = "Accept Chrome download requests", IsChecked = settings.BrowserEnabled }; panel.Children.Add(browser);
         panel.Children.Add(new TextBlock { Text = "Enable automatic interception and edit excluded websites in the Chrome extension options. Connection and speed settings apply to new downloads.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 24) });
+        panel.Children.Add(new TextBlock { Text = "Network profile · Custom uses your combined limit" });
+        var network = new ComboBox { ItemsSource = new[] { "Custom", "Balanced", "Metered" }, SelectedItem = settings.Network };
+        panel.Children.Add(network);
+        panel.Children.Add(new TextBlock { Text = "Balanced · 4 MiB/s     Metered · 512 KiB/s and one job" });
+        var proxy = Field("Proxy URL · blank for system proxy", settings.Proxy);
+        var login = Option("Use Windows login for a trusted HTTPS proxy", settings.ProxyLogin);
+        var spanish = Option("Spanish toolbar / Barra en español", settings.SpanishToolbar);
         var save = new Button { Content = "Save settings", IsDefault = true }; panel.Children.Add(save);
         save.Click += (_, _) =>
         {
@@ -62,6 +69,16 @@ public sealed class SettingsWindow : Window
                 settings.ServerLimits = servers; settings.QueueLimits = limits; settings.TempFolder = cache.Text.Trim();
             }
             catch (FormatException) { MessageBox.Show(this, "Check the cache path and limits. Use host=1–16 or queue=1–6."); return; }
+            var address = proxy.Text.Trim();
+            if (address.Length > 0 && (!Uri.TryCreate(address, UriKind.Absolute, out var endpoint) ||
+                endpoint.Scheme is not ("http" or "https") || endpoint.UserInfo.Length > 0 ||
+                endpoint.PathAndQuery != "/" || endpoint.Fragment.Length != 0 ||
+                (login.IsChecked == true && endpoint.Scheme != "https")))
+            { MessageBox.Show(this, "Enter an HTTP(S) proxy origin without credentials. Windows login requires HTTPS."); return; }
+            settings.SpanishToolbar = spanish.IsChecked == true;
+            settings.Proxy = address;
+            settings.ProxyLogin = address.Length > 0 && login.IsChecked == true;
+            settings.Network = network.SelectedItem as string ?? "Custom";
             settings.Parallel = count; settings.GlobalKiB = cap;
             settings.Compact = compact.IsChecked == true; settings.Notify = notify.IsChecked == true;
             settings.AutoTheme = auto.IsChecked == true;

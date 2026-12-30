@@ -1,3 +1,13 @@
+# Windows QA · 0.3 preview
+
+The x64 Release build passed with zero compiler warnings or errors. All 27 core checks, a loopback HTTP transfer, two Windows backup checks and three extension rule tests passed. Node syntax checks passed. ZIP cases include directory traversal, rooted names, alternate streams, device names and a valid nested file.
+
+The installed version was tested with an isolated Chrome for Testing profile. The direct-link picker was loaded as an extension page with the fixture tab active. Two selected links were sent to the native application and confirmed separately. Five outputs matched the deterministic payload byte for byte. The audio link was a test URL, not a media playback test. Automatic interception, default and exclusion fallback, declining, simultaneous transfers, pause/resume, filtering, resizing and compact light mode passed.
+
+A separate test scheduled an HTTP job through a loopback proxy with a custom cache. The test process was terminated mid-transfer. It restored paused on restart and resumed four ranges from nonzero offsets. The finished file matched all 4,194,461 bytes. Uninstallation returned 0 and native registration was absent afterward.
+
+Still unverified: real power loss, Windows authentication against an enterprise HTTPS proxy, actual power transitions, non-English coverage, right-click handoff, signing and update distribution. No production Chrome profile was modified. See the roadmap for partial or missing features.
+
 # Windows QA · 0.2 preview
 
 Testing uses a controlled HTTP server, Windows x64, .NET SDK 10.0.405 and an isolated Chrome for Testing profile. No browser credentials are required.

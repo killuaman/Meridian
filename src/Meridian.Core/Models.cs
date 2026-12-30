@@ -3,6 +3,7 @@ namespace Meridian.Core;
 public enum DownloadState { Queued, Downloading, Paused, Completed, Failed, Cancelled }
 public sealed class DownloadJob
 {
+    public bool ExtractZip { get; set; }
     public string? ExpectedHash { get; set; }
     public string? ActualHash { get; set; }
     public string? CacheRoot { get; set; }

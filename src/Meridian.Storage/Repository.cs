@@ -16,6 +16,10 @@ public sealed class AppSettings
     public Dictionary<string, int> QueueLimits { get; set; } = new();
     public int Parallel { get; set; } = 2;
     public long GlobalKiB { get; set; }
+    public string Network { get; set; } = "Custom";
+    public string Proxy { get; set; } = "";
+    public bool ProxyLogin { get; set; }
+    public bool SpanishToolbar { get; set; }
     public bool Compact { get; set; }
     public bool AutoTheme { get; set; }
     public bool Notify { get; set; } = true;
@@ -34,6 +38,48 @@ public sealed class Repository
         using var db = Open(); using var cmd = db.CreateCommand();
         cmd.CommandText = "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY, payload BLOB NOT NULL); CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY CHECK(id=1), payload TEXT NOT NULL); PRAGMA user_version=1;";
         cmd.ExecuteNonQuery();
+    }
+    private sealed record Snapshot(int Version, AppSettings Settings, List<DownloadJob> Jobs);
+    private static readonly byte[] Purpose = Encoding.UTF8.GetBytes("Meridian history v1");
+    public void Backup(string path)
+    {
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(new Snapshot(1, LoadSettings(), Load()));
+        var encrypted = ProtectedData.Protect(bytes, Purpose, DataProtectionScope.CurrentUser);
+        if (encrypted.Length > 64 * 1024 * 1024) throw new InvalidDataException();
+        using var file = File.Open(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        file.Write(encrypted);
+        file.Flush(true);
+    }
+    public AppSettings Restore(string path)
+    {
+        using var file = File.OpenRead(path);
+        if (file.Length > 64 * 1024 * 1024) throw new InvalidDataException();
+        var bytes = new byte[(int)file.Length];
+        file.ReadExactly(bytes);
+        var data = JsonSerializer.Deserialize<Snapshot>(ProtectedData.Unprotect(bytes, Purpose, DataProtectionScope.CurrentUser));
+        if (data?.Version != 1 || data.Settings.Parallel is < 1 or > 6 || !Path.IsPathFullyQualified(data.Settings.DownloadFolder)) throw new InvalidDataException();
+        using var db = Open();
+        using var tx = db.BeginTransaction();
+        using var cmd = db.CreateCommand();
+        cmd.Transaction = tx;
+        foreach (var job in data.Jobs)
+        {
+            DownloadRules.ValidateUrl(job.Url);
+            if (!Path.IsPathFullyQualified(job.Destination)) throw new InvalidDataException();
+            if (job.State is DownloadState.Queued or DownloadState.Downloading) job.State = DownloadState.Paused;
+            cmd.CommandText = "INSERT OR IGNORE INTO jobs VALUES($id,$payload)";
+            cmd.Parameters.Clear();
+            cmd.Parameters.AddWithValue("$id", job.Id.ToString());
+            cmd.Parameters.AddWithValue("$payload", ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(job), null, DataProtectionScope.CurrentUser));
+            cmd.ExecuteNonQuery();
+        }
+        data.Settings.ProxyLogin = false;
+        cmd.Parameters.Clear();
+        cmd.CommandText = "INSERT OR REPLACE INTO settings VALUES(1,$settings)";
+        cmd.Parameters.AddWithValue("$settings", JsonSerializer.Serialize(data.Settings));
+        cmd.ExecuteNonQuery();
+        tx.Commit();
+        return data.Settings;
     }
     private SqliteConnection Open() { var db = new SqliteConnection(connectionString); db.Open(); return db; }
     public void Save(DownloadJob job)

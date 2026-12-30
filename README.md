@@ -1,8 +1,18 @@
 # Meridian
 
-An original, MIT-licensed Windows download manager. **0.2.0 Windows preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
+An original, MIT-licensed Windows download manager. **0.3.0 Windows preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
 
 [Feature matrix](DEVELOPMENT_ROADMAP.md) · [Windows QA](docs/WINDOWS-QA.md) · [Security model](docs/SECURITY.md)
+
+## Windows 0.3 preview
+
+Use **Ctrl+K** to save a new encrypted backup or restore one under the same Windows account. Restore merges missing records, pauses imported jobs and replaces preferences. The backup does not contain downloaded files or unfinished part bytes. Keep it private. Windows proxy authentication must be re-enabled after restore.
+
+In Settings, Custom uses the configured limits. Balanced caps the shared budget at 4 MiB/s. Metered uses 512 KiB/s and one job. Existing transfers can finish after changing profiles. An explicit proxy must be an HTTP or HTTPS origin without credentials. Only enable Windows login for a trusted HTTPS proxy. New connections use the new settings.
+
+**New download** offers opt-in ZIP extraction beside the completed archive. Extraction rejects unsafe names and links, limits output to 2 GiB and 5,000 entries and does not overwrite an existing output folder. Other formats are not extracted. Check Details if extraction fails.
+
+The command palette can arm a one-time sleep or shutdown question. The default answer is No. Use **Clear power action** to disarm. The Spanish toolbar is experimental and does not translate dialogs.
 
 ## Working with the queue
 
@@ -48,8 +58,8 @@ To create the app, extension ZIP, and Windows setup executable:
 Outputs:
 
 - `artifacts/app/Meridian.exe` — self-contained Windows app.
-- `artifacts/Meridian-Chrome-0.2.0.zip` — unpacked-extension distribution package.
-- `artifacts/Meridian-Setup-0.2.0-x64.exe` — generated only when Inno Setup succeeds.
+- `artifacts/Meridian-Chrome-0.3.0.zip` — unpacked-extension distribution package.
+- `artifacts/Meridian-Setup-0.3.0-x64.exe` — generated only when Inno Setup succeeds.
 
 There is no code signing or Web Store publication in this preview. Review dependency updates and sign the installer before a public release. The included CI workflow builds on Windows and uploads artifacts. See [Windows test results](docs/WINDOWS-QA.md) for the local fixes.
 

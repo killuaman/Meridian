@@ -17,10 +17,24 @@ public sealed class DownloadEngine : IDisposable
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         MaxConnectionsPerServer = 16
     };
-    public DownloadEngine(HttpMessageHandler? handler = null)
+    public DownloadEngine(HttpMessageHandler? handler = null, string proxy = "", bool useWindowsLogin = false)
     {
+        if (proxy.Length > 0)
+        {
+            var endpoint = DownloadRules.ValidateUrl(proxy);
+            if (endpoint.AbsolutePath != "/" || endpoint.Query.Length != 0 || endpoint.Fragment.Length != 0 || (useWindowsLogin && endpoint.Scheme != "https"))
+                throw new ArgumentException("Invalid proxy endpoint");
+            handler = new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                UseCookies = false,
+                ConnectTimeout = TimeSpan.FromSeconds(20),
+                MaxConnectionsPerServer = 16,
+                Proxy = new WebProxy(endpoint) { UseDefaultCredentials = useWindowsLogin }
+            };
+        }
         http = new(handler ?? Pool, handler != null) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Meridian/0.2");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Meridian/0.3");
         http.DefaultRequestHeaders.AcceptEncoding.ParseAdd("identity");
     }
     private async Task<HttpResponseMessage> Send(Uri uri, long? from, long? to, string? tag, CancellationToken ct)

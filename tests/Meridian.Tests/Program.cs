@@ -5,6 +5,7 @@ using Meridian.Core;
 using Meridian.Protocol;
 
 var tests = new (string, Func<Task>)[] {
+    ("ZIP extraction and traversal defense", Archives),
     ("segment coverage", TestRanges), ("URL and filename safety", TestNames),
     ("segmented transfer byte integrity", () => Transfer("range")),
     ("single stream when ranges ignored", () => Transfer("plain")),
@@ -44,6 +45,23 @@ if (Environment.GetEnvironmentVariable("MERIDIAN_TEST_URL") is { } realUrl)
 Console.WriteLine($"{tests.Length} standard tests; {failed} failures.");
 return failed == 0 ? 0 : 1;
 
+static Task Archives()
+{
+    using var f = new Fixture("range");
+    foreach (var name in new[] { "../outside", "a/../../escape", "C:/file", "x:ads", "CON.txt", "dir/good.txt" })
+    {
+        var path = Path.Combine(f.Root, Guid.NewGuid() + ".zip");
+        using (var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create))
+        {
+            using var output = zip.CreateEntry(name).Open();
+            output.WriteByte(42);
+        }
+        try { SafeZip.Extract(path, default); }
+        catch (InvalidDataException) when (name != "dir/good.txt") { continue; }
+        Check(name == "dir/good.txt" && File.ReadAllBytes(path + ".extracted/dir/good.txt").Single() == 42, "archive validation");
+    }
+    return Task.CompletedTask;
+}
 static Task TestRanges()
 {
     for (long total = 1; total < 100; total++) for (int n = 1; n <= 16; n++)

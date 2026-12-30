@@ -1,4 +1,4 @@
-#define AppVersion "0.2.0"
+#define AppVersion "0.3.0"
 [Setup]
 AppId={{DD3EED62-5C28-49B7-9740-4270F232C471}
 AppName=Meridian

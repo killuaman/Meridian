@@ -10,6 +10,7 @@ namespace Meridian.Desktop;
 
 public partial class MainWindow
 {
+    private string? afterQueue;
     private Forms.NotifyIcon? alert;
     private void Notify(string state)
     {
@@ -21,6 +22,32 @@ public partial class MainWindow
         catch (System.ComponentModel.Win32Exception) { }
     }
 
+    private void TranslateToolbar()
+    {
+        var labels = new Dictionary<string, string>
+        {
+            ["Settings"] = "Ajustes",
+            ["Batch…"] = "Lote…",
+            ["＋  New download"] = "＋  Nueva descarga",
+            ["Pause"] = "Pausar",
+            ["Resume / Retry"] = "Reanudar",
+            ["Cancel"] = "Cancelar",
+            ["Details"] = "Detalles",
+            ["Folder"] = "Carpeta"
+        };
+        foreach (var panel in ((Grid)Content).Children.OfType<DockPanel>())
+        {
+            foreach (var button in panel.Children.OfType<Button>())
+            {
+                if (button.Content is not string label) continue;
+                button.Tag ??= label;
+                string original = (string)button.Tag;
+                button.Content = settings.SpanishToolbar ? labels.GetValueOrDefault(original, original) : original;
+            }
+            foreach (var text in panel.Children.OfType<TextBlock>())
+                if (text.Text is "Search" or "Buscar") text.Text = settings.SpanishToolbar ? "Buscar" : "Search";
+        }
+    }
     private void SetupView()
     {
         Search.TextChanged += (_, _) => UpdateView();
@@ -60,8 +87,35 @@ public partial class MainWindow
         ["Pause selected"] = () => Pause_Click(this, new RoutedEventArgs()),
         ["Resume or retry selected"] = () => Resume_Click(this, new RoutedEventArgs()),
         ["Show folder"] = () => Folder_Click(this, new RoutedEventArgs()),
+        ["Ask to sleep after queue"] = () => { afterQueue = "Sleep"; MessageBox.Show(this, "Sleep confirmation armed for this session."); },
+        ["Ask to shut down after queue"] = () => { afterQueue = "Shut down"; MessageBox.Show(this, "Shutdown confirmation armed for this session."); },
+        ["Clear power action"] = () => afterQueue = null,
+        ["Back up preferences and history"] = () => Snapshot(false),
+        ["Restore backup"] = () => Snapshot(true),
         ["Settings"] = () => Settings_Click(this, new RoutedEventArgs())
     };
+
+    private void Snapshot(bool restore)
+    {
+        const string filter = "Meridian backup|*.meridian";
+        try
+        {
+            if (!restore)
+            {
+                var save = new Microsoft.Win32.SaveFileDialog { Filter = filter, FileName = "Meridian-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") };
+                if (save.ShowDialog(this) == true) repository.Backup(save.FileName);
+                return;
+            }
+            var open = new Microsoft.Win32.OpenFileDialog { Filter = filter };
+            if (open.ShowDialog(this) != true || MessageBox.Show(this, "Merge missing records and replace preferences? Existing downloads stay intact. Restore only your own backup.", "Restore", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            if (sessions.Count > 0) { MessageBox.Show(this, "Pause active downloads first."); return; }
+            settings = repository.Restore(open.FileName);
+            Rows.Clear();
+            foreach (var job in repository.Load()) Rows.Add(new(job));
+            ApplyTheme(); UpdateView();
+        }
+        catch { MessageBox.Show(this, "Backup operation failed. Use a new filename and the same Windows account."); }
+    }
 
     private void Palette()
     {
@@ -121,8 +175,8 @@ public partial class MainWindow
         Empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
         Summary.Text = $"{Downloads.Items.Count} shown   /   {Rows.Count} total      ·      {sessions.Count} active      ·      {Rows.Count(r => r.Job.State == DownloadState.Completed)} complete      ·      Ctrl+F Search    Ctrl+B Batch    Ctrl+K Commands";
     }
-    private bool ConfirmNew(string url) => !Rows.Any(r => r.Job.Url == url) ||
-        MessageBox.Show(this, "This URL is already in your history. Add another copy?", "Duplicate download", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+    private bool ConfirmNew(string url) => !Rows.Any(r => r.Job.Url == url || new Uri(r.Job.Url).GetLeftPart(UriPartial.Path) == new Uri(url).GetLeftPart(UriPartial.Path)) ||
+        MessageBox.Show(this, "A download with this URL path already exists. Add another copy?", "Duplicate download", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
 
     private void Batch_Click(object sender, RoutedEventArgs e) => Batch("");
     private void Batch(string initial)

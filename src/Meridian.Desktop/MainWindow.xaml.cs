@@ -18,7 +18,7 @@ public partial class MainWindow : Window
 {
     public ObservableCollection<DownloadRow> Rows { get; } = [];
     private readonly Repository repository = new();
-    private readonly AppSettings settings;
+    private AppSettings settings;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private sealed class Session(CancellationToken token)
@@ -29,6 +29,7 @@ public partial class MainWindow : Window
         public Task Work = Task.CompletedTask;
     }
     private readonly Dictionary<DownloadRow, Session> sessions = [];
+    private int Slots => settings.Network == "Metered" ? 1 : settings.Parallel;
     private bool dirty = true;
     private bool closing, allowClose;
     private bool browserDialogOpen;
@@ -59,13 +60,13 @@ public partial class MainWindow : Window
             session.Sample = now;
             row.Refresh();
         }
-        if (!closing && sessions.Count < settings.Parallel && (reschedule || DateTimeOffset.Now >= wake))
+        if (!closing && sessions.Count < Slots && (reschedule || DateTimeOffset.Now >= wake))
         {
             reschedule = false;
             wake = DateTimeOffset.MaxValue;
             foreach (var row in Rows.Where(r => r.Job.State == DownloadState.Queued).ToArray())
             {
-                if (sessions.Count >= settings.Parallel) break;
+                if (sessions.Count >= Slots) break;
                 if (row.Job.StartAt is { } due && due > DateTimeOffset.Now)
                 { if (due < wake) wake = due; continue; }
                 if (sessions.ContainsKey(row)) continue;
@@ -89,9 +90,14 @@ public partial class MainWindow : Window
         try
         {
             repository.Save(row.Job);
-            using var engine = new DownloadEngine();
+            using var engine = new DownloadEngine(proxy: settings.Proxy, useWindowsLogin: settings.ProxyLogin);
             // Keep high-frequency transfer reports off WPF's dispatcher queue.
             await engine.RunAsync(row.Job, Cache(row.Job), () => repository.Save(row.Job), new InlineProgress(p => Interlocked.Exchange(ref session.Bytes, p.Received)), active.Token);
+            if (row.Job.ExtractZip)
+            {
+                try { await Task.Run(() => SafeZip.Extract(row.Job.Destination, active.Token)); }
+                catch { row.Job.Error = "ZIP saved. Extraction blocked, cancelled or failed. Check the archive and available space."; }
+            }
             row.Job.State = DownloadState.Completed;
             row.Job.Received = row.Job.Total ?? new FileInfo(row.Job.Destination).Length;
         }
@@ -113,6 +119,19 @@ public partial class MainWindow : Window
             row.BytesPerSecond = 0; row.Refresh(); active.Dispose(); sessions.Remove(row); reschedule = true; dirty = true;
             if (!closing && settings.Notify && row.Job.State is DownloadState.Completed or DownloadState.Failed)
                 Notify(row.State);
+            if (!closing && afterQueue != null && sessions.Count == 0 && !Rows.Any(x => x.Job.State == DownloadState.Queued))
+            {
+                var action = afterQueue; afterQueue = null;
+                if (row.Job.State == DownloadState.Completed && MessageBox.Show(this, $"{action} now? Save work in other apps first.", "Queue finished", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes && sessions.Count == 0 && !Rows.Any(x => x.Job.State == DownloadState.Queued))
+                {
+                    try
+                    {
+                        if (action == "Sleep") System.Windows.Forms.Application.SetSuspendState(System.Windows.Forms.PowerState.Suspend, false, false);
+                        else Process.Start(Path.Combine(Environment.SystemDirectory, "shutdown.exe"), "/s /t 0");
+                    }
+                    catch { MessageBox.Show(this, "Windows declined the power action."); }
+                }
+            }
         }
     }
     private sealed class InlineProgress(Action<TransferProgress> callback) : IProgress<TransferProgress> { public void Report(TransferProgress value) => callback(value); }
@@ -169,8 +188,14 @@ public partial class MainWindow : Window
     {
         reschedule = true;
         dirty = true;
+        TranslateToolbar();
         Downloads.RowHeight = settings.Compact ? 50 : 66;
-        DownloadEngine.SharedLimit.Set(settings.GlobalKiB * 1024);
+        DownloadEngine.SharedLimit.Set(settings.Network switch
+        {
+            "Metered" => 512 * 1024,
+            "Balanced" => 4096 * 1024,
+            _ => settings.GlobalKiB * 1024
+        });
         var dark = settings.AutoTheme ? Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0 : settings.Dark;
         var colors = dark ? new[] { "#101318", "#1B2028", "#F0F3F8", "#9DA9BB", "#303845", "#89E0C2" } : new[] { "#F5F7FA", "#FFFFFF", "#172132", "#5D6B7D", "#DCE2EA", "#83D9BA" };
         var keys = new[] { "Canvas", "Panel", "Ink", "Muted", "Line", "Accent" };

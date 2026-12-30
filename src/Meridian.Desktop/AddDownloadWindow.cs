@@ -31,6 +31,8 @@ public sealed class AddDownloadWindow : Window
         var queue = new TextBox { Text = "Default", MaxLength = 48 }; panel.Children.Add(queue);
         panel.Children.Add(new TextBlock { Text = "Expected SHA-256 (optional)" });
         var hash = new TextBox(); panel.Children.Add(hash);
+        var extract = new CheckBox { Content = "Extract ZIP after download (2 GiB maximum)" };
+        panel.Children.Add(extract);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var add = new Button { Content = "Add to queue", IsDefault = true }; var cancel = new Button { Content = "Cancel", IsCancel = true }; buttons.Children.Add(add); buttons.Children.Add(cancel); panel.Children.Add(buttons);
         add.Click += (_, _) =>
@@ -56,7 +58,9 @@ public sealed class AddDownloadWindow : Window
                 {
                     MessageBox.Show(this, "SHA-256 must contain 64 hexadecimal characters."); return;
                 }
-                Job = new() { CacheRoot = settings.TempFolder.Length == 0 ? null : Path.Combine(settings.TempFolder, "MeridianParts"), Queue = string.IsNullOrWhiteSpace(queue.Text) ? "Default" : queue.Text.Trim(), ExpectedHash = digest, Url = url.Text.Trim(), Destination = destination, Segments = settings.ServerLimits.GetValueOrDefault(source.Host.ToLowerInvariant(), settings.Segments), LimitBytesPerSecond = settings.LimitKiB * 1024, StartAt = start };
+                if (extract.IsChecked == true && !name.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                { MessageBox.Show(this, "Extraction requires a ZIP URL."); return; }
+                Job = new() { ExtractZip = extract.IsChecked == true, CacheRoot = settings.TempFolder.Length == 0 ? null : Path.Combine(settings.TempFolder, "MeridianParts"), Queue = string.IsNullOrWhiteSpace(queue.Text) ? "Default" : queue.Text.Trim(), ExpectedHash = digest, Url = url.Text.Trim(), Destination = destination, Segments = settings.ServerLimits.GetValueOrDefault(source.Host.ToLowerInvariant(), settings.Segments), LimitBytesPerSecond = settings.LimitKiB * 1024, StartAt = start };
                 DialogResult = true;
             }
             catch { MessageBox.Show(this, "Check the URL, absolute folder path, and scheduled date.", "Check download"); }
