@@ -1,7 +1,31 @@
-# Meridian Windows verification
+# Windows QA · 0.2 preview
 
-This local build is based on d5cd196. It fixes a crash when rendering the first progress bar, a crash during shutdown and native host registration for a custom install directory.
+Testing uses a controlled HTTP server, Windows x64, .NET SDK 10.0.405 and an isolated Chrome for Testing profile. No browser credentials are required.
 
-The Windows build passed 17 core tests, an HTTP range transfer against the local fixture and three extension rule tests. The installer ran in a temporary folder. Chrome for Testing loaded the bundled extension in an isolated profile and launched the native app. The app saved a 4,194,461-byte fixture with exact byte equality. With interception off, a host excluded or a prompt declined, Chrome downloaded the same bytes. History reloaded after restart and the app exited with code 0. The test installation was uninstalled successfully.
+## Checks
 
-The regular Chrome profile, manual right-click command, live third-party hosts and long-running transfers were outside this test. The installer is unsigned.
+Run the C# runner, Node suite and local fixture described in TESTING.md. Additional coverage includes throttle delays, avoiding retries on forbidden URLs, maximum integer range boundaries, a 32 MiB + 1 byte transfer, simultaneous jobs, shared bandwidth, checksum rejection and matching an existing output after an interrupted completion. For repeatable desktop tests set MERIDIAN_TEST_PROFILE to a new absolute directory in the launching process. This isolates the SQLite database and default part cache. Choose a dedicated output directory in the download confirmation.
+
+The installed preview launched from a direct Chrome click, wrote 4,194,461 exact bytes and kept excluded sites in Chrome. Two slow jobs ran concurrently. Pausing and resuming one resulted in three byte-identical files. The picker detected direct ZIP and audio links. Declining the native request returned the file to Chrome. The temporary installer and uninstaller returned 0.
+
+## Remaining acceptance
+
+Test real TLS servers and protected sites through their normal authorized browser flows, large sustained traffic, real disk exhaustion, hardware power loss, varied DPI, accessibility, upgrades and signed distribution. The extension uses an unpacked test profile. Production Chrome installation, the right-click command and multi-select popup need further manual validation. No archive extraction or remote service is enabled.
+
+## Earlier fixes
+
+The 0.1 baseline fixes reentrant WPF shutdown, a read-only progress binding and native host registration in a custom installation directory. The previous Windows smoke test verified encrypted history reload and clean shutdown.
+
+## Final local run
+
+26 core cases passed plus the loopback transfer and three Node tests. Release build produced zero warnings and zero errors. Node syntax checks, .NET whitespace verification for changed files and git diff checks passed. The final installed app filtered three rows down to one and restored all three, resized to 950 × 630 and retained its rows after switching to light mode and compact density. This was a functional check, not a visual accessibility audit.
+
+| Single local sample | Before f208275 | 0.2 |
+|---|---:|---:|
+| Process launch to detected window handle | 108 ms | 105 ms |
+| Idle CPU, percent of one logical core | 1.56 | 1.25 |
+| Working set | 108.8 MiB | 112.1 MiB |
+
+Self-contained x64 app, empty history, 30 ms handle polling, one second settling and five seconds of CPU sampling. Handle detection is not time to interactive. Differences are too small to establish a performance improvement. No before-and-after throughput estimate was collected.
+
+The implementation uses the existing MIT and Apache-2.0 NuGet dependencies. Windows Forms supplies notification icons through the desktop framework. No new paid service, third-party runtime package, telemetry or browser permission was added.

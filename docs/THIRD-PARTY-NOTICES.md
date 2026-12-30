@@ -8,7 +8,7 @@ SQLitePCLRaw packages: Copyright 2014–2024 SourceGear, LLC. Apache License 2.0
 
 SQLite itself is dedicated to the public domain: https://www.sqlite.org/copyright.html
 
-The included framework-dependent preview does not bundle the .NET runtime. Self-contained publishing adds Microsoft's runtime notices and license files; retain them when distributing. Review these notices again when dependencies change.
+The Windows installer includes the .NET desktop runtime. Self-contained publishing adds Microsoft's runtime notices and license files; retain them when distributing. Review these notices again when dependencies change.
 
 Resolved preview package versions:
 

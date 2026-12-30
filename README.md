@@ -1,14 +1,24 @@
 # Meridian
 
-An original, MIT-licensed Windows download manager. **0.2.0 engineering preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
+An original, MIT-licensed Windows download manager. **0.2.0 Windows preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
 
-This is the first functional version, not a production-ready IDM replacement. It contains a real HTTP download engine, WPF application, SQLite persistence, Chrome MV3 extension, native messaging bridge, and Inno Setup recipe. See `docs/VALIDATION.md` for exactly what has been executed and what remains Windows-only.
+[Feature matrix](DEVELOPMENT_ROADMAP.md) · [Windows QA](docs/WINDOWS-QA.md) · [Security model](docs/SECURITY.md)
+
+## Working with the queue
+
+Use **Ctrl+N** to add a URL, choose a folder, set a queue or schedule, and optionally paste a trusted SHA-256 digest. **Ctrl+B** opens the list importer. Paste or drop text links, or import up to 100 distinct lines from a small text file. Review each destination. Cancelling a confirmation stops the remaining list.
+
+Press **Ctrl+F** to search by filename, site, queue or category. Select multiple rows with Ctrl or Shift. Use **Ctrl+K** for commands or double-click a row for a snapshot of progress, segment files, source host and hash. Speed history covers up to the last minute of activity in this session.
+
+Settings apply a shared bandwidth budget across transfers. The per-job limit, temporary folder and initial site connection count apply to new jobs. Enter one rule per line, for example `example.org=2` or `Music=1`. A site rule sets workers per job for that initial hostname. A queue rule limits simultaneous jobs for that queue. The connection pool additionally caps each server at 16 connections. Queues share FIFO ordering. Windows appearance is checked when the application becomes active.
+
+Use **Details** on a paused or failed item to replace an expired URL. Reusing data requires the same origin and path, a supplied expected SHA-256, a matching strong ETag and matching length. Otherwise the transfer starts over. A computed digest alone cannot authenticate the source.
 
 ## What is implemented
 
 - HTTP/HTTPS downloads, up to 16 segments for suitable servers, manual pause/resume/cancel/retry.
 - Strong ETag + exact Content-Range validation, safe full-transfer fallback, redirects, bounded retries and stalled-read timeouts.
-- One active download with multiple parallel connections; FIFO queue skips future-scheduled jobs.
+- One to six concurrent jobs with independent cancellation and scheduled starts.
 - Per-download aggregate speed limit, progress, current speed and estimated remaining time.
 - Local start-time scheduling while the app is open; interrupted jobs reopen paused.
 - Default destination, file category subfolders, collision-resistant filenames, persistent history and settings.
@@ -48,7 +58,7 @@ There is no code signing or Web Store publication in this preview. Review depend
 Chrome requires user installation of the extension; the installer does not silently install or force browser policy.
 
 1. Install the Windows build, or publish it with `scripts/Build.ps1`.
-2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select the `extension` folder. An extension ZIP must be extracted first.
+2. Open `chrome://extensions`, enable Developer mode, choose **Load unpacked**, and select `%LOCALAPPDATA%\Programs\Meridian\extension` for the default installation. An extension ZIP must be extracted first.
 3. Copy the extension ID shown by Chrome. Register that exact ID:
 
 ```powershell
@@ -59,10 +69,10 @@ Chrome requires user installation of the extension; the installer does not silen
 .\scripts\Register-NativeHost.ps1 -ExtensionId YOUR_32_CHARACTER_EXTENSION_ID -InstallDirectory "$PWD\artifacts\app"
 ```
 
-4. Open extension options via its toolbar icon. Enable automatic interception and set excluded hostnames.
+4. Click the toolbar icon to review direct file and media links. Choose Settings. Enable automatic interception and set excluded hostnames.
 5. Click a direct `.zip`, `.7z`, `.rar`, `.gz`, `.tar`, `.iso`, `.exe`, `.msi`, `.pdf`, `.mp4`, `.mkv`, `.webm`, `.mp3`, `.flac`, or `.wav` link. Accept the native dialog to queue it.
 
-The extension is off by default. It does not intercept Chrome's entire download subsystem. Forms/POST, blob/data URLs, JS-generated downloads, streaming playlists, modified clicks, new-tab links and iframes are outside this MVP. The app cannot identify every link that requires browser authentication: such transfers may fail with 401/403 or return a login page. Exclude these websites and use Chrome. The bridge never transfers cookies, bearer headers, POST bodies or credentials.
+Automatic interception is off by default. It does not intercept Chrome's entire download subsystem. Forms/POST, blob/data URLs, JS-generated downloads, streaming playlists, modified clicks, new-tab links and iframes are outside this MVP. The app cannot identify every link that requires browser authentication: such transfers may fail with 401/403 or return a login page. Exclude these websites and use Chrome. The bridge never transfers cookies, bearer headers, POST bodies or credentials.
 
 The dialog times out after two minutes for browser requests. Rejecting it falls back to Chrome. Once queued, a later network failure stays in Meridian for review; Chrome is not automatically restarted. Extremely rare disconnects after queue commit but before acknowledgement can cause duplicate browser fallback; there is no distributed transaction with Chrome.
 

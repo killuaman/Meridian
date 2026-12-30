@@ -1,7 +1,7 @@
 # Security and privacy model
 
 - HTTP/HTTPS only; reject URL userinfo and bounded oversize inputs at extension, host and app boundaries.
-- No browser cookies, request headers, credentials, page contents or POST bodies are collected.
+- The on-demand picker reads direct anchor and media URLs locally on permitted pages. Selected URLs go to the Windows confirmation dialog. Browser cookies, headers and POST bodies are never forwarded.
 - Signed URLs may contain secrets. The complete history payload is encrypted using Windows DPAPI CurrentUser, and no URL is logged. URLs necessarily exist in process memory and HTTPS requests; HTTP URLs are unencrypted in transit.
 - Native-host allowlisting uses an exact extension origin; desktop IPC is a current-user-only named pipe. These controls do not protect against malicious code already running as the same Windows user.
 - Download confirmation is always shown before a browser request enters the queue. No arbitrary browser-supplied destination path is accepted. There is no external web-page messaging API.

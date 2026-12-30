@@ -19,7 +19,7 @@ flowchart TD
 ## Download lifecycle
 
 1. The UI validates a URL and chooses an absolute destination with a collision-resistant name. The job is committed to SQLite before acknowledging browser acceptance.
-2. The queue starts one eligible job at a time. Each job uses 1–16 HTTP connections.
+2. The queue starts up to six eligible jobs, respecting queue limits. Each job uses 1–16 HTTP connections.
 3. A GET `Range: bytes=0-0` probe obtains length, strong ETag, and range support. HEAD is deliberately not required. Redirects are bounded to 10 and HTTPS-to-HTTP downgrade is rejected. Cookies are disabled and content encoding is identity.
 4. Segmentation and resume require a strong ETag plus a valid 206 range response. Without them the engine uses one complete GET. Small files use one range.
 5. Before downloading parts, persist the layout, length and validator. If they changed, discard the old parts. Part file lengths determine where to resume; UI byte counters are not recovery authority.
@@ -31,13 +31,13 @@ flowchart TD
 
 ## Consistency boundaries
 
-SQLite uses WAL and parameterized writes. Job payloads are encrypted with current-user DPAPI. Settings use a separate JSON row in SQLite. A checkpoint transaction and filesystem writes cannot be globally atomic: a crash after final rename but before saving Completed can leave a valid final file with a paused row. An attempted retry then fails safely rather than overwriting it. Verify the existing output manually. Automatic reconciliation with hashes is future work.
+SQLite uses WAL and parameterized writes. Job payloads are encrypted with current-user DPAPI. Settings use a separate JSON row in SQLite. A checkpoint transaction and filesystem writes cannot be globally atomic: a crash after final rename but before saving Completed can leave a valid final file with a paused row. An attempted retry then fails safely rather than overwriting it. Verify the existing output manually. In 0.2, a hash is persisted before rename. On retry, a matching destination is accepted without a second transfer. Mismatches are left untouched.
 
-Part bytes and filesystem metadata are not protected against disk corruption or malicious same-user edits; strong ETags validate the remote version, not a cryptographic local checksum. Power-loss guarantees depend on the filesystem. Resume reuses lengths; an integrity-hash feature is planned. Assembly briefly requires approximately twice the downloaded size. Destination disk-full and permission errors become failed jobs, preserving parts for retry.
+Part bytes and filesystem metadata are not protected against disk corruption or malicious same-user edits; strong ETags validate the remote version, not a cryptographic local checksum. Power-loss guarantees depend on the filesystem. Resume reuses lengths; a supplied SHA-256 is checked before rename. Assembly briefly requires approximately twice the downloaded size. Destination disk-full and permission errors become failed jobs, preserving parts for retry.
 
 ## Interface
 
-WPF resource brushes support light/dark palettes, compact controls and keyboard focus. Status is expressed in text, not just color. A 500 ms dispatcher tick samples bytes and refreshes rows; transfer callbacks do not enqueue a dispatcher event for every buffer. Native system window chrome is retained. Animation respects `SystemParameters.ClientAreaAnimation`. The first version uses a single list and a small settings form, deliberately avoiding unimplemented dashboard controls.
+WPF resource brushes support light/dark palettes, compact controls and keyboard focus. Status is expressed in text, not just color. A 500 ms dispatcher tick samples bytes and refreshes rows; transfer callbacks do not enqueue a dispatcher event for every buffer. Native system window chrome is retained. Animation respects `SystemParameters.ClientAreaAnimation`. A filtered collection view projects the history. The scheduler tracks wake time separately from view refreshes. Per-session cancellation, speed sampling and task ownership remain in the desktop layer. Windows Forms provides only the notification icon.
 
 ## Browser contract
 
@@ -57,3 +57,7 @@ The native registration script writes only HKCU and accepts only 32-character Ch
 - WPF .NET project: https://github.com/dotnet/wpf
 
 References informed protocol/platform choices; implementation is original.
+
+## 0.2 transport changes
+
+Large validated ranges use 16 work units above 32 MiB. On a transient status, the remaining work is restricted to one worker after in-flight requests finish. Retry-After is respected per request. Job and global clocks pace incoming writes. SHA-256 reads the assembled file once before publication. Known-length transfers check free space for both parts and assembly. This is an estimate, not a disk reservation.

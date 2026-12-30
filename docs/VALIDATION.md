@@ -1,3 +1,5 @@
+This is the historical 0.1 baseline. See [Windows QA](WINDOWS-QA.md) for 0.2.
+
 # Validation record — 28 October 2026
 
 Environment: Linux x64, .NET SDK 10.0.403, .NET runtime 10.0.14. WPF projects cross-compiled with EnableWindowsTargeting. No Windows desktop session was available.
