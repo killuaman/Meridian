@@ -41,7 +41,7 @@ Outputs:
 - `artifacts/Meridian-Chrome-0.1.0.zip` — unpacked-extension distribution package.
 - `artifacts/Meridian-Setup-0.1.0-x64.exe` — generated only when Inno Setup succeeds.
 
-There is no code signing or Web Store publication in this preview. Review dependency updates and sign the installer before a public release. The included CI workflow builds on Windows and uploads artifacts; it has not been run on your repository.
+There is no code signing or Web Store publication in this preview. Review dependency updates and sign the installer before a public release. The included CI workflow builds on Windows and uploads artifacts. See [Windows test results](docs/WINDOWS-QA.md) for the local fixes.
 
 ## Connect Chrome
 
@@ -53,7 +53,7 @@ Chrome requires user installation of the extension; the installer does not silen
 
 ```powershell
 # Installed build (default per-user install location):
-.\scripts\Register-NativeHost.ps1 -ExtensionId YOUR_32_CHARACTER_EXTENSION_ID
+& "$env:LOCALAPPDATA\Programs\Meridian\Register-NativeHost.ps1" -ExtensionId YOUR_32_CHARACTER_EXTENSION_ID
 
 # Uninstalled published development build:
 .\scripts\Register-NativeHost.ps1 -ExtensionId YOUR_32_CHARACTER_EXTENSION_ID -InstallDirectory "$PWD\artifacts\app"

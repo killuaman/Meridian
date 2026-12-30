@@ -165,6 +165,9 @@ public partial class MainWindow : Window
         if (closing) return;
         closing = true; timer.Stop(); lifetime.Cancel(); active?.Cancel();
         if (transfer != null) await transfer;
+        // A completed transfer can resume synchronously inside Closing.
+        // Let WPF finish cancelling this close before requesting another.
+        await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         allowClose = true; Close();
     }
 }
