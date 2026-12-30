@@ -1,0 +1,22 @@
+name: Windows validation
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/extension.test.mjs
+      - run: ./scripts/Build.ps1 -Installer
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meridian-windows-preview
+          path: |
+            artifacts/Meridian-Setup-*.exe
+            artifacts/Meridian-Chrome-*.zip
