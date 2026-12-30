@@ -1,3 +1,9 @@
+# Windows QA · 0.4 UI
+
+The x64 release built without compiler errors or warnings. The 27 core cases, HTTP fixture, Windows backup checks, three extension tests and Node syntax checks passed. The desktop screenshots use local test data. The narrow capture is from a 900 × 700 window. The GitHub dashboard captures are limited to the upper part of the window to exclude local disk statistics. Settings tabs, the command list, add dialog, batch view and paused inspector opened in the published application.
+
+The installed build passed concurrent downloads, pause and resume, search, resizing to 950 × 630, compact light mode and Chrome for Testing handoff in an isolated profile. All five files matched the fixture. The Chrome picker was tested as an extension page with the local page active. The test installer and uninstaller exited successfully. The native registration was removed. Multiple monitor DPI transitions, assistive technology, the actual pinned toolbar popup and production signing remain outside this test.
+
 # Windows QA · 0.3 preview
 
 The x64 Release build passed with zero compiler warnings or errors. All 27 core checks, a loopback HTTP transfer, two Windows backup checks and three extension rule tests passed. Node syntax checks passed. ZIP cases include directory traversal, rooted names, alternate streams, device names and a valid nested file.

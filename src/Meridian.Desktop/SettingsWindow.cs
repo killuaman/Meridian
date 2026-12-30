@@ -9,12 +9,27 @@ public sealed class SettingsWindow : Window
     public SettingsWindow(AppSettings settings)
     {
         Title = "Settings · Meridian"; Width = 540; Height = 650; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel };
-        panel.Children.Add(new TextBlock { Text = "Transfer settings", FontSize = 26, Margin = new Thickness(0, 0, 0, 22) });
+        Width = 650; Height = 580; MinWidth = 500; MinHeight = 450;
+        var panel = new StackPanel();
+        var shell = new DockPanel { Margin = new Thickness(28) };
+        Content = shell;
+        var top = new StackPanel(); Surface.Frame(this, top, "Settings", "Choose how Meridian handles your downloads.", "\uE713");
+        DockPanel.SetDock(top, Dock.Top); shell.Children.Add(top);
+        var tabs = new ListBox { Background = System.Windows.Media.Brushes.Transparent, BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 10) };
+        tabs.SetResourceReference(ForegroundProperty, "Ink");
+        var factory = new FrameworkElementFactory(typeof(StackPanel)); factory.SetValue(StackPanel.OrientationProperty, Orientation.Horizontal);
+        tabs.ItemsPanel = new ItemsPanelTemplate(factory);
+        tabs.ItemContainerStyle = (Style)FindResource("TabItemStyle");
+        DockPanel.SetDock(tabs, Dock.Top); shell.Children.Add(tabs);
+        var pages = new List<StackPanel>();
+        void Page(string name) { tabs.Items.Add(name); panel = new StackPanel { Margin = new Thickness(0, 8, 14, 0) }; pages.Add(panel); }
+        Page("Storage");
         TextBox Field(string label, string value) { panel.Children.Add(new TextBlock { Text = label }); var field = new TextBox { Text = value }; panel.Children.Add(field); return field; }
         var folder = Field("Default download folder", settings.DownloadFolder);
         var cache = Field("Temporary folder for new downloads · blank for default", settings.TempFolder);
         static string FormatMap(Dictionary<string, int> map) => string.Join(Environment.NewLine, map.Select(x => $"{x.Key}={x.Value}"));
+        var categorize = Option("Organize new files into category folders", settings.Categorize);
+        Page("Transfers");
         var hosts = Field("Connections per site · one host=limit per line", FormatMap(settings.ServerLimits));
         var queues = Field("Concurrent jobs per queue · one name=limit per line", FormatMap(settings.QueueLimits));
         foreach (var box in new[] { hosts, queues }) { box.AcceptsReturn = true; box.MinLines = 2; }
@@ -28,11 +43,13 @@ public sealed class SettingsWindow : Window
             panel.Children.Add(box);
             return box;
         }
+        Page("Appearance");
         var compact = Option("Compact rows", settings.Compact);
         var notify = Option("Windows completion and failure alerts", settings.Notify);
         var auto = Option("Follow Windows appearance", settings.AutoTheme);
         var dark = new CheckBox { Content = "Dark appearance", IsChecked = settings.Dark }; panel.Children.Add(dark);
-        var categorize = new CheckBox { Content = "Organize new files into category folders", IsChecked = settings.Categorize }; panel.Children.Add(categorize);
+        var spanish = Option("Spanish toolbar / Barra en español", settings.SpanishToolbar);
+        Page("Network");
         var browser = new CheckBox { Content = "Accept Chrome download requests", IsChecked = settings.BrowserEnabled }; panel.Children.Add(browser);
         panel.Children.Add(new TextBlock { Text = "Enable automatic interception and edit excluded websites in the Chrome extension options. Connection and speed settings apply to new downloads.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 24) });
         panel.Children.Add(new TextBlock { Text = "Network profile · Custom uses your combined limit" });
@@ -41,8 +58,13 @@ public sealed class SettingsWindow : Window
         panel.Children.Add(new TextBlock { Text = "Balanced · 4 MiB/s     Metered · 512 KiB/s and one job" });
         var proxy = Field("Proxy URL · blank for system proxy", settings.Proxy);
         var login = Option("Use Windows login for a trusted HTTPS proxy", settings.ProxyLogin);
-        var spanish = Option("Spanish toolbar / Barra en español", settings.SpanishToolbar);
-        var save = new Button { Content = "Save settings", IsDefault = true }; panel.Children.Add(save);
+        var save = new Button { Content = "Save settings", IsDefault = true }; save.Style = (Style)FindResource("Primary");
+        save.HorizontalAlignment = HorizontalAlignment.Right; save.Margin = new Thickness(0, 16, 0, 0);
+        DockPanel.SetDock(save, Dock.Bottom); shell.Children.Add(save);
+        var viewport = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        shell.Children.Add(viewport);
+        tabs.SelectionChanged += (_, _) => { if (tabs.SelectedIndex >= 0) { viewport.Content = pages[tabs.SelectedIndex]; viewport.ScrollToTop(); } };
+        tabs.SelectedIndex = 2;
         save.Click += (_, _) =>
         {
             if (!int.TryParse(segments.Text, out var n) || n < 1 || n > 16 || !long.TryParse(limit.Text, out var speed) || speed < 0 || speed > 1048576 || !Path.IsPathFullyQualified(folder.Text)) { MessageBox.Show(this, "Check the folder, connections (1–16), and speed (0–1048576).", "Settings"); return; }

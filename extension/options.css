@@ -1,1 +1,21 @@
-body{font:15px/1.6 system-ui;background:#101318;color:#eef3f8;margin:0}main{max-width:640px;margin:64px auto;padding:24px}h1{font-size:32px;letter-spacing:-1px}.brand{color:#89e0c2;letter-spacing:3px}.muted{color:#9da9bb;font-size:13px}textarea{display:block;box-sizing:border-box;width:100%;margin:12px 0;background:#1b2028;color:#fff;border:1px solid #3a4657;border-radius:8px;padding:12px}button{background:#89e0c2;color:#10251e;border:0;border-radius:8px;padding:12px 22px;cursor:pointer}code{color:#89e0c2}hr{border:0;border-top:1px solid #303845;margin:32px 0}#status{padding:12px}
+:root{color-scheme:light dark;--bg:#fff;--panel:#f5f6fb;--ink:#181d32;--muted:#58627c;--line:#dfe3ee;--accent:#5743c6}
+@media(prefers-color-scheme:dark){:root{--bg:#11131b;--panel:#191c27;--ink:#f2f3fa;--muted:#a6aec5;--line:#303447;--accent:#b2a6ff}}
+body{font:15px/1.55 "Segoe UI",system-ui;background:var(--bg);color:var(--ink);margin:0;accent-color:#6151df}
+main{max-width:610px;margin:28px auto;padding:24px}
+h1,h2{font-weight:600;letter-spacing:-.03em;line-height:1.2}h1{font-size:28px}h2{font-size:21px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px;margin:0}
+.brand:before{content:"";width:32px;height:32px;border-radius:9px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath d='M7 24V10L17 21L27 10V24M17 5V15' stroke='white' stroke-width='2.6' fill='none' stroke-linejoin='round'/%3E%3C/svg%3E"),linear-gradient(135deg,#7868ff,#3643c7)}
+p,small{color:var(--muted)}.brand{color:var(--ink)}.muted{font-size:13px;margin:8px 0 24px}
+input{width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0}
+label{font-weight:600;cursor:pointer}
+textarea{display:block;box-sizing:border-box;width:100%;margin:10px 0;background:var(--panel);color:inherit;border:1px solid var(--line);border-radius:9px;padding:12px;font:inherit}
+button{background:#5945d9;color:white;font:600 14px system-ui;border:0;border-radius:7px;padding:11px 18px;cursor:pointer}
+button:hover{filter:brightness(1.12)}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+code,#status{color:var(--accent);overflow-wrap:anywhere}hr{border:0;border-top:1px solid var(--line);margin:28px 0}#status{padding:12px}
+.picker{width:330px;margin:18px;font-size:14px}
+.picker label{display:block;padding:11px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.picker small{display:block;margin-left:25px;font-weight:400}
+section{max-height:300px;overflow:auto}
+#settings{float:right;background:var(--panel);color:var(--accent);padding:7px 10px}
+#review{width:100%;margin-top:12px}

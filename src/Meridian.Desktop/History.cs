@@ -28,20 +28,20 @@ public partial class MainWindow
         {
             ["Settings"] = "Ajustes",
             ["Batch…"] = "Lote…",
-            ["＋  New download"] = "＋  Nueva descarga",
+            ["New download"] = "＋  Nueva descarga",
             ["Pause"] = "Pausar",
             ["Resume / Retry"] = "Reanudar",
             ["Cancel"] = "Cancelar",
             ["Details"] = "Detalles",
             ["Folder"] = "Carpeta"
         };
-        foreach (var panel in ((Grid)Content).Children.OfType<DockPanel>())
+        foreach (var panel in new[] { Heading, Actions, Preferences })
         {
             foreach (var button in panel.Children.OfType<Button>())
             {
                 if (button.Content is not string label) continue;
-                button.Tag ??= label;
-                string original = (string)button.Tag;
+                button.Uid = string.IsNullOrEmpty(button.Uid) ? label : button.Uid;
+                string original = button.Uid;
                 button.Content = settings.SpanishToolbar ? labels.GetValueOrDefault(original, original) : original;
             }
             foreach (var text in panel.Children.OfType<TextBlock>())
@@ -121,6 +121,7 @@ public partial class MainWindow
     {
         var dialog = new Window { Title = "Commands", Owner = this, Width = 425, Height = 340, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var panel = new DockPanel { Margin = new Thickness(16) };
+        var top = new StackPanel(); Surface.Frame(dialog, top, "Commands", "Search actions and press Enter.", "\uE756"); DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
         var query = new TextBox { ToolTip = "Search commands" };
         var commands = Commands();
         var list = new ListBox { ItemsSource = commands.Keys, SelectedIndex = 0 };
@@ -138,6 +139,8 @@ public partial class MainWindow
             else if (e.Key == Key.Enter) dialog.DialogResult = true;
             else if (e.Key == Key.Down && query.IsKeyboardFocused) { list.Focus(); e.Handled = true; }
         };
+        list.SetResourceReference(BackgroundProperty, "Canvas"); list.SetResourceReference(ForegroundProperty, "Ink");
+        list.ItemContainerStyle = (Style)FindResource("TabItemStyle");
         list.MouseDoubleClick += (_, _) => dialog.DialogResult = true;
         if (dialog.ShowDialog() == true && list.SelectedItem is string key) commands[key]();
     }
@@ -170,10 +173,18 @@ public partial class MainWindow
                 "Scheduled" => r.Job.State == DownloadState.Queued && r.Job.StartAt > DateTimeOffset.Now,
                 _ => filter == r.State || filter == "Type · " + r.Category || filter == "Queue · " + r.Queue
             };
-            return matches && (query.Length == 0 || $"{r.Name} {r.Category} {r.Queue} {new Uri(r.Job.Url).Host}".Contains(query, StringComparison.OrdinalIgnoreCase));
+            return matches && (typeFilter == null || r.Category == typeFilter) && (query.Length == 0 || $"{r.Name} {r.Category} {r.Queue} {new Uri(r.Job.Url).Host}".Contains(query, StringComparison.OrdinalIgnoreCase));
         };
         Empty.Visibility = view.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        Summary.Text = $"{Downloads.Items.Count} shown   /   {Rows.Count} total      ·      {sessions.Count} active      ·      {Rows.Count(r => r.Job.State == DownloadState.Completed)} complete      ·      Ctrl+F Search    Ctrl+B Batch    Ctrl+K Commands";
+        EmptyTitle.Text = Rows.Count == 0 ? "Your downloads start here" : "No matches";
+        EmptyHint.Text = Rows.Count == 0 ? "Press Ctrl+N to add a URL, or drop links here." : "Try another view or clear the search.";
+        if (TitleLabel.Text != filter)
+        {
+            TitleLabel.Text = filter;
+            if (SystemParameters.ClientAreaAnimation) TitleLabel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(.3, 1, TimeSpan.FromMilliseconds(160)));
+        }
+        Dashboard();
+        Summary.Text = $"{Downloads.Items.Count} shown   /   {Rows.Count} total      ·      {sessions.Count} active      ·      {Rows.Count(r => r.Job.State == DownloadState.Completed)} complete    ·    {free}    ·    Ctrl+K";
     }
     private bool ConfirmNew(string url) => !Rows.Any(r => r.Job.Url == url || new Uri(r.Job.Url).GetLeftPart(UriPartial.Path) == new Uri(url).GetLeftPart(UriPartial.Path)) ||
         MessageBox.Show(this, "A download with this URL path already exists. Add another copy?", "Duplicate download", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
@@ -184,6 +195,7 @@ public partial class MainWindow
         var dialog = new Window { Owner = this, Title = "Batch · One URL per line", Width = 600, Height = 450, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var panel = new DockPanel { Margin = new Thickness(18) };
         var input = new TextBox { Text = initial, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, MaxLength = 200000 };
+        var top = new StackPanel(); Surface.Frame(dialog, top, "Batch download", "One direct URL per line, up to 100 files.", "\uE8FD"); DockPanel.SetDock(top, Dock.Top); panel.Children.Add(top);
         var tools = new WrapPanel();
         DockPanel.SetDock(tools, Dock.Bottom);
         panel.Children.Add(tools); panel.Children.Add(input); dialog.Content = panel;
@@ -217,27 +229,55 @@ public partial class MainWindow
     {
         if (Selected is not { } row) return;
         var job = row.Job;
-        var dialog = new Window { Owner = this, Title = "Download details", Width = 610, Height = 515, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        var dialog = new Window { Owner = this, Title = "Download details", Width = 630, Height = 640, WindowStartupLocation = WindowStartupLocation.CenterOwner };
         var panel = new StackPanel { Margin = new Thickness(22) };
         dialog.Content = new ScrollViewer { Content = panel };
         var source = new Uri(job.Url);
-        var lines = new List<string> {row.Name, $"{row.State}   ·   {row.Progress}   ·   {row.Queue}",source.GetLeftPart(UriPartial.Authority),job.Destination,
-            job.Ranged ? "Server accepted validated ranges" : "Resume unconfirmed · may restart", $"Requested connections: {job.Segments}",
-            job.Error ?? "", "SHA-256: "+(job.ActualHash ?? "Pending")};
+        Surface.Frame(dialog, panel, row.DisplayName, row.State + "   ·   " + row.Category + "   /   " + row.Queue, row.FileIcon);
+        panel.Children.Add(new ProgressBar { Value = row.Percent, Height = 6, Foreground = row.Dot });
+        void Field(string label, string value)
+        {
+            var field = new DockPanel { Margin = new Thickness(0, 5, 0, 5) };
+            var key = new TextBlock { Text = label, Width = 144 };
+            key.SetResourceReference(ForegroundProperty, "Muted");
+            field.Children.Add(key);
+            field.Children.Add(new TextBlock { Text = value, TextWrapping = TextWrapping.Wrap });
+            panel.Children.Add(field);
+        }
+        Surface.Section(panel, "Transfer snapshot");
+        Field("Progress", row.Progress);
+        Field("Source", source.GetLeftPart(UriPartial.Authority));
+        Field("Save folder", Path.GetFileName(Path.GetDirectoryName(job.Destination)) ?? "Root");
+        Field("Connections", job.Segments + " requested");
+        Field("Resume", job.Ranged ? "Validated byte ranges" : "Unconfirmed · may restart");
+        if (job.Error != null) Field("Last issue", job.Error);
+        if (job.ActualHash != null)
+        {
+            Surface.Section(panel, string.IsNullOrEmpty(job.ExpectedHash) ? "SHA-256 digest" : job.ExpectedHash.Equals(job.ActualHash, StringComparison.OrdinalIgnoreCase) ? "SHA-256 verified" : "SHA-256 mismatch");
+            panel.Children.Add(new TextBox { Text = job.ActualHash, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = new System.Windows.Media.FontFamily("Consolas"), FontSize = 12 });
+        }
         if (sessions.ContainsKey(row) || job.State == DownloadState.Paused)
         {
+            var segments = new StackPanel();
             foreach (var (part, i) in job.Parts.Select((p, i) => (p, i)))
             {
                 var f = new FileInfo(Path.Combine(Cache(job), job.Id.ToString("N"), i + ".part"));
-                try { lines.Add($"Part {i + 1}   ·   {(f.Exists ? f.Length : 0):N0} / {part.End - part.Start + 1:N0} bytes"); }
+                try
+                {
+                    var bytes = f.Exists ? f.Length : 0;
+                    segments.Children.Add(new TextBlock { Text = $"Part {i + 1}   ·   {bytes:N0} / {part.End - part.Start + 1:N0} bytes", Margin = new Thickness(0, 6, 0, 3) });
+                    segments.Children.Add(new ProgressBar { Value = 100d * bytes / Math.Max(1, part.End.GetValueOrDefault() - part.Start + 1) });
+                }
                 catch (IOException) { }
             }
+            var exp = new Expander { Header = "Connection progress", Content = segments, Margin = new Thickness(0, 10, 0, 14) };
+            exp.SetResourceReference(ForegroundProperty, "Ink");
+            panel.Children.Add(exp);
         }
-        panel.Children.Add(new TextBox { Text = string.Join(Environment.NewLine, lines), IsReadOnly = true, TextWrapping = TextWrapping.Wrap });
         if (row.Samples.Count >= 2)
         {
             var peak = Math.Max(1, row.Samples.Max());
-            panel.Children.Add(new TextBlock { Text = $"Speed history · peak {DownloadRow.Format((long)peak)}/s" });
+            Surface.Section(panel, $"Speed history   ·   peak {DownloadRow.Format((long)peak)}/s");
             var graph = new System.Windows.Shapes.Polyline { StrokeThickness = 2, Height = 68, Width = 505, Stretch = System.Windows.Media.Stretch.None };
             graph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
             int i = 0;

@@ -11,30 +11,38 @@ public sealed class AddDownloadWindow : Window
     public DownloadJob? Job { get; private set; }
     public AddDownloadWindow(AppSettings settings, string initial = "")
     {
-        Title = "New download · Meridian"; Width = 590; Height = 710; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Title = "New download · Meridian"; Width = 590; SizeToContent = SizeToContent.Height; MaxHeight = SystemParameters.WorkArea.Height; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         if (!string.IsNullOrEmpty(initial))
         {
             var expiry = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
             expiry.Tick += (_, _) => { expiry.Stop(); DialogResult = false; };
             Loaded += (_, _) => expiry.Start(); Closed += (_, _) => expiry.Stop();
         }
-        var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel };
-        panel.Children.Add(new TextBlock { Text = "New download", FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 20) });
-        panel.Children.Add(new TextBlock { Text = "Download URL (public HTTP / HTTPS)" });
+        var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Surface.Frame(this, panel, "New download", "Review the source and choose where to save the file.", "\uE896");
+        panel.Children.Add(new TextBlock { Text = "File URL" });
         var url = new TextBox { Text = initial }; panel.Children.Add(url);
         panel.Children.Add(new TextBlock { Text = "Save folder" });
-        var folder = new TextBox { Text = settings.DownloadFolder }; panel.Children.Add(folder);
-        panel.Children.Add(new TextBlock { Text = "Start at local time (optional, e.g. 2026-10-28 23:00)" });
-        var schedule = new TextBox(); panel.Children.Add(schedule);
-        panel.Children.Add(new TextBlock { Text = "The app must remain open for scheduled downloads.\nBrowser cookies and login headers are never copied.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 22) });
-        panel.Children.Add(new TextBlock { Text = "Queue name" });
-        var queue = new TextBox { Text = "Default", MaxLength = 48 }; panel.Children.Add(queue);
-        panel.Children.Add(new TextBlock { Text = "Expected SHA-256 (optional)" });
-        var hash = new TextBox(); panel.Children.Add(hash);
+        var folder = new TextBox { Text = settings.DownloadFolder }; var destination = new DockPanel();
+        var browse = new Button { Content = "Browse", Margin = new Thickness(8, 5, 0, 14) };
+        browse.Click += (_, _) => { var picker = new Microsoft.Win32.OpenFolderDialog(); if (picker.ShowDialog(this) == true) folder.Text = picker.FolderName; };
+        DockPanel.SetDock(browse, Dock.Right); destination.Children.Add(browse); destination.Children.Add(folder); panel.Children.Add(destination);
+        var advanced = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var reveal = new Expander { Header = "Schedule, queue and verification", Content = advanced, Margin = new Thickness(0, 4, 0, 18) };
+        reveal.SetResourceReference(ForegroundProperty, "Ink");
+        panel.Children.Add(reveal);
+        advanced.Children.Add(new TextBlock { Text = "Start at local time (optional, e.g. YYYY-MM-DD 23:00)" });
+        var schedule = new TextBox(); advanced.Children.Add(schedule);
+        advanced.Children.Add(new TextBlock { Text = "The app must remain open for scheduled downloads.\nBrowser cookies and login headers are never copied.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 22) });
+        advanced.Children.Add(new TextBlock { Text = "Queue name" });
+        var queue = new TextBox { Text = "Default", MaxLength = 48 }; advanced.Children.Add(queue);
+        advanced.Children.Add(new TextBlock { Text = "Expected SHA-256 (optional)" });
+        var hash = new TextBox(); advanced.Children.Add(hash);
         var extract = new CheckBox { Content = "Extract ZIP after download (2 GiB maximum)" };
-        panel.Children.Add(extract);
+        advanced.Children.Add(extract);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        var add = new Button { Content = "Add to queue", IsDefault = true }; var cancel = new Button { Content = "Cancel", IsCancel = true }; buttons.Children.Add(add); buttons.Children.Add(cancel); panel.Children.Add(buttons);
+        var add = new Button { Content = "Add to queue", IsDefault = true }; var cancel = new Button { Content = "Cancel", IsCancel = true }; add.Style = (Style)FindResource("Primary"); buttons.HorizontalAlignment = HorizontalAlignment.Right;
+        buttons.Children.Add(cancel); buttons.Children.Add(add); panel.Children.Add(buttons);
         add.Click += (_, _) =>
         {
             try

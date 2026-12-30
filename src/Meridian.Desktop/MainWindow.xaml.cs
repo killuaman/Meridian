@@ -41,6 +41,8 @@ public partial class MainWindow : Window
         settings = repository.LoadSettings(); ApplyTheme();
         foreach (var job in repository.Load()) Rows.Add(new(job));
         SetupView();
+        SizeChanged += (_, _) => FitLayout();
+        Loaded += (_, _) => { FitLayout(); DrawRate(); };
         timer.Tick += (_, _) => Tick(); timer.Start();
         Closing += OnClosing;
         _ = ListenAsync(lifetime.Token);
@@ -78,6 +80,7 @@ public partial class MainWindow : Window
             }
         }
         if (dirty) UpdateView();
+        DrawRate();
     }
     private bool reschedule = true;
     private DateTimeOffset wake;
@@ -189,7 +192,7 @@ public partial class MainWindow : Window
         reschedule = true;
         dirty = true;
         TranslateToolbar();
-        Downloads.RowHeight = settings.Compact ? 50 : 66;
+        Downloads.RowHeight = settings.Compact ? 54 : 68;
         DownloadEngine.SharedLimit.Set(settings.Network switch
         {
             "Metered" => 512 * 1024,
@@ -197,8 +200,8 @@ public partial class MainWindow : Window
             _ => settings.GlobalKiB * 1024
         });
         var dark = settings.AutoTheme ? Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0 : settings.Dark;
-        var colors = dark ? new[] { "#101318", "#1B2028", "#F0F3F8", "#9DA9BB", "#303845", "#89E0C2" } : new[] { "#F5F7FA", "#FFFFFF", "#172132", "#5D6B7D", "#DCE2EA", "#83D9BA" };
-        var keys = new[] { "Canvas", "Panel", "Ink", "Muted", "Line", "Accent" };
+        var colors = dark ? new[] { "#0C0E13", "#14171F", "#F2F3FA", "#A6ACBE", "#303546", "#B0B6F0", "#2B3042", "#1E2230" } : new[] { "#FFFFFF", "#F5F6FB", "#181D32", "#58627C", "#E0E4EF", "#5743C6", "#EAE7FF", "#E9EBF4" };
+        var keys = new[] { "Canvas", "Panel", "Ink", "Muted", "Line", "Accent", "Tint", "Tile" };
         for (int i = 0; i < keys.Length; i++) Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
     }
     private async Task ListenAsync(CancellationToken ct)
