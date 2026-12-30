@@ -5,8 +5,8 @@ function Run-Dotnet { & dotnet @args; if ($LASTEXITCODE -ne 0) { throw 'dotnet c
 Run-Dotnet restore Meridian.slnx
 Run-Dotnet build Meridian.slnx -c Release --no-restore
 Run-Dotnet run --project tests/Meridian.Tests -c Release --no-build
-Run-Dotnet publish src/Meridian.Desktop -c Release -r win-x64 --self-contained true -o artifacts/app -p:PublishSingleFile=false
-Run-Dotnet publish src/Meridian.NativeHost -c Release -r win-x64 --self-contained true -o artifacts/app -p:PublishSingleFile=false
+Run-Dotnet publish src/Meridian.Desktop -c Release -r win-x64 --self-contained true -o artifacts/app '-p:PublishSingleFile=false'
+Run-Dotnet publish src/Meridian.NativeHost -c Release -r win-x64 --self-contained true -o artifacts/app '-p:PublishSingleFile=false'
 Copy-Item scripts/Register-NativeHost.ps1 artifacts/app/
 Compress-Archive -Path extension/* -DestinationPath artifacts/Meridian-Chrome-0.1.0.zip -Force
 if ($Installer) {
