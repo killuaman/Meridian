@@ -90,6 +90,10 @@ Chrome requires user installation of the extension; the installer does not silen
 4. Click the toolbar icon to review direct file and media links. Choose Settings. Enable automatic interception and set excluded hostnames.
 5. Click a direct `.zip`, `.7z`, `.rar`, `.gz`, `.tar`, `.iso`, `.exe`, `.msi`, `.pdf`, `.mp4`, `.mkv`, `.webm`, `.mp3`, `.flac`, or `.wav` link. Accept the native dialog to queue it.
 
+The 0.4.1 extension shows a Meridian control on the main visible video in a top-level page. Refresh existing tabs after updating. Choose **Download video** for direct MP4, WebM or MKV files, or use the arrow to select a source. Confirm the file in Meridian. The close button dismisses the control for this video. Turn off **Show Meridian on video players** in extension settings to disable it everywhere.
+
+For streams, **Video options** explains when a file is unavailable. **YouTube options** can point to YouTube’s own Download control when present. It does not convert YouTube streams into local files. Website exclusions apply to the player and file destination. Only download files you have permission to save.
+
 Automatic interception is off by default. It does not intercept Chrome's entire download subsystem. Forms/POST, blob/data URLs, JS-generated downloads, streaming playlists, modified clicks, new-tab links and iframes are outside this MVP. The app cannot identify every link that requires browser authentication: such transfers may fail with 401/403 or return a login page. Exclude these websites and use Chrome. The bridge never transfers cookies, bearer headers, POST bodies or credentials.
 
 The dialog times out after two minutes for browser requests. Rejecting it falls back to Chrome. Once queued, a later network failure stays in Meridian for review; Chrome is not automatically restarted. Extremely rare disconnects after queue commit but before acknowledgement can cause duplicate browser fallback; there is no distributed transaction with Chrome.

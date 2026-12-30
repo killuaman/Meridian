@@ -24,9 +24,11 @@ chrome.runtime.onMessage.addListener((message, sender, reply) => {
     })().catch(() => reply(0));
     return true;
   }
-  if (message?.type !== 'download' || sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0) return false;
+  const video = message?.type === 'video';
+  if ((!video && message?.type !== 'download') || sender.id !== chrome.runtime.id || !sender.tab || sender.frameId !== 0) return false;
   (async () => {
-    const settings = await chrome.storage.local.get({ enabled: false, exclusions: [] });
+    const settings = await chrome.storage.local.get({ enabled: false, videoOverlay: true, exclusions: [] });
+    if (video) settings.enabled = settings.videoOverlay && validUrl(message.url) && /\.(mp4|mkv|webm)$/i.test(new URL(message.url).pathname);
     if (!eligible(message.url, sender.url, settings)) return reply({ accepted: false, status: 'unsupported' });
     reply(await send(message.url));
   })().catch(() => reply({ accepted: false, status: 'unavailable' }));

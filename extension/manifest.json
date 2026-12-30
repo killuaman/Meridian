@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Meridian Download Manager",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Send direct file links to the Meridian Windows app. No cookies or login headers are collected.",
   "permissions": ["nativeMessaging", "storage", "contextMenus"],
   "background": {"service_worker": "background.js", "type": "module"},
-  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["content.js"], "run_at": "document_start", "all_frames": false}],
+  "content_scripts": [{"matches": ["http://*/*", "https://*/*"], "js": ["content.js", "video.js"], "run_at": "document_start", "all_frames": false}],
   "options_page": "options.html",
   "action": {"default_title": "Meridian", "default_popup": "picker.html"}
 }
