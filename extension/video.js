@@ -13,18 +13,20 @@
   };
   make('style', root, `
     :host {all:initial;position:fixed!important;z-index:2147483647!important;direction:ltr!important}
-    section {font:13px/1.45 "Segoe UI",sans-serif;color:#f6f7ff;width:max-content;max-width:calc(100vw - 28px)}
-    header,aside {background:#131520f5;border:1px solid #ffffff36;border-radius:14px;padding:4px;box-shadow:0 5px 24px #0005}
-    header {display:flex;gap:2px;align-items:center;margin-left:auto;width:max-content}
+    section {display:flex;flex-direction:row-reverse;align-items:start;gap:5px;width:max-content;
+      font:12px/1.3 "Segoe UI",sans-serif;color:#f6f7ff}
+    header,aside {background:#191b29;border:1px solid #46495e;border-radius:9px;padding:2px}
+    header {display:flex;align-items:center}
     button {display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;background:none;border:0;
-      color:#d9dbf1;font:600 13px "Segoe UI",sans-serif;border-radius:10px;height:33px;padding:0 8px}
-    button:hover {background:#ffffff18;color:white} button:focus-visible {outline:2px solid #bbb7ff}
-    button:first-child.primary {background:linear-gradient(125deg,#6759ee,#4c40ce);color:white;padding:0 13px}
+      color:#c6c9dd;font:600 12px "Segoe UI",sans-serif;border-radius:6px;height:24px;padding:0 3px}
+    button:hover {background:#ffffff18;color:white} button:focus-visible {outline:2px solid #bbb7ff;outline-offset:-2px}
+    button.primary {background:linear-gradient(125deg,#6759ee,#4c40ce);color:white;width:26px}
     button.primary:hover {filter:brightness(1.14)}
-    svg {width:16px;height:16px} aside {width:230px;max-width:calc(100vw - 52px);margin-top:6px;padding:10px}
-    strong {display:block;color:#b8b7ff;font-size:11px;letter-spacing:1.4px;margin:3px 6px 7px}
-    p {margin:5px 6px;color:#e2e4f7} aside button {width:100%;justify-content:space-between}
-    small {font-weight:400;color:#bcbfd8;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    svg {width:14px;height:14px}
+    aside {width:166px;max-height:144px;overflow:auto;overscroll-behavior:contain}
+    p {margin:4px;color:#e2e4f7} aside button {width:100%;justify-content:space-between;padding:0 6px}
+    aside button:last-child {font-weight:400;color:#bbbfd4}
+    small {font-weight:400;color:#bcbfd8;max-width:104px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   `);
   const box = make('section', root);
   box.setAttribute('aria-label', 'Meridian video downloads');
@@ -44,9 +46,8 @@
   }
   const main = icon('Download video','M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5');
   main.className = 'primary';
-  const label = make('span', main);
+  main.title = 'Download video with Meridian';
   const menu = icon('Choose video format','M6 9l6 6 6-6');
-  const close = icon('Hide for this video','M6 6l12 12M18 6 6 18');
   const panel = make('aside', box);
   panel.setAttribute('aria-live','polite');
   function expand(open) {
@@ -73,54 +74,73 @@
   function key(v) { return location.href + '|' + (v.currentSrc || v.src); }
   function refresh() {
     frame = 0;
-    if (!globalThis.chrome?.runtime?.id) { host.remove(); clearInterval(idle); return; }
+    if (!globalThis.chrome?.runtime?.id) { host.remove(); watch(null); clearInterval(idle); return; }
+    const players = [];
     let best, rect, score = 0;
-    if (settings?.videoOverlay && !document.hidden && !blocked(location.hostname)) {
+    if (settings?.videoOverlay && !document.fullscreenElement && !document.hidden && !blocked(location.hostname)) {
       for (const v of document.getElementsByTagName('video')) {
-        if (v.readyState < 1 || dismissed.get(v) === key(v) || !v.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
+        if (!v.checkVisibility({opacityProperty:true,visibilityProperty:true})) continue;
         const player = youtube && v.closest('#movie_player');
         const r = (player || v).getBoundingClientRect();
+        players.push(r);
+        if (v.readyState < 1 || dismissed.get(v) === key(v)) continue;
         const w = Math.min(innerWidth,r.right)-Math.max(0,r.left);
         const h = Math.min(innerHeight,r.bottom)-Math.max(0,r.top);
         const rank = w*h*(v.paused ? 1 : 4);
         if (w >= 250 && h >= 130 && rank > score) { best=v; rect=r; score=rank; }
       }
     }
-    if (!best) {
+    // Never offer an empty menu for a stream, including YouTube blob players.
+    if (!best || !files(best).length) {
       if (!document.getElementsByTagName('video').length || !settings?.videoOverlay || document.hidden) {
         clearInterval(idle);
         idle=undefined;
       }
+      watch(null);
       current=null;
       host.remove();
       expand(false);
       return;
     }
     idle ??= setInterval(schedule,1000);
+    watch((youtube && best.closest('#movie_player')) || best);
     const next = key(best);
     if (best !== current || next !== signature) {
       current=best; signature=next; expand(false); clearTimeout(feedback);
     }
-    const direct = files(best).length > 0;
-    menu.style.display = direct ? '' : 'none';
-    const title = direct ? 'Download video' : youtube ? 'YouTube options' : 'Video options';
-    if (label.textContent !== title) {
-      expand(false);
-      label.textContent=title;
-      main.title=title;
-      main.setAttribute('aria-label',title);
+    const gap = 6;
+    const width = document.documentElement.clientWidth;
+    const right = Math.min(width-gap, Math.floor(rect.right));
+    const top = Math.ceil(rect.bottom)+gap;
+    // Reserve enough width for the expanded menu and avoid stacked players.
+    let room = document.documentElement.clientHeight-top-gap;
+    for (const r of players) {
+      if (r.left < right && r.right > right-229 && r.bottom > top)
+        room = Math.min(room,Math.floor(r.top)-top-gap);
     }
-    const parent = document.fullscreenElement || document.documentElement;
-    if (!parent || parent instanceof HTMLVideoElement) { host.remove(); return; }
-    if (host.parentNode !== parent) parent.append(host);
-    host.style.setProperty('right',Math.max(0,innerWidth-rect.right)+12+'px','important');
-    host.style.setProperty('top',Math.min(Math.max(0,rect.top)+12,Math.max(0,innerHeight-box.offsetHeight-10))+'px','important');
+    if (room < 30 || right < 235) {
+      host.remove();
+      expand(false);
+      return;
+    }
+    // Keep the panel alongside the button, entirely below the player.
+    panel.style.maxHeight = Math.min(room-6,144)+'px';
+    host.style.setProperty('right',innerWidth-right+'px','important');
+    host.style.setProperty('top',top+'px','important');
+    if (!host.isConnected) document.documentElement.append(host);
   }
   function schedule() { if (!frame) frame=requestAnimationFrame(refresh); }
+  const resize = new ResizeObserver(schedule);
+  let observed;
+  function watch(player) {
+    if (player === observed) return;
+    resize.disconnect();
+    observed = player;
+    if (player) resize.observe(player);
+  }
   function heading() {
     clearTimeout(feedback);
     panel.replaceChildren();
-    make('strong', panel, 'MERIDIAN');
     expand(true);
     schedule();
   }
@@ -149,24 +169,17 @@
       make('small',b,item.name);
       b.onclick=e=>download(e,item.url);
     }
-    if (!choices.length) {
-      make('p',panel,youtube ? 'No direct video file. Use Download below the YouTube player or in its More menu, if available.' : 'No direct video file. Use the player’s own download option if available.');
-      if (youtube) {
-        const native=document.querySelector('ytd-watch-metadata ytd-download-button-renderer button, ytd-watch-metadata button[aria-label="Download"]');
-        if (native?.getClientRects().length) make('button',panel,'Show YouTube Download ↓').onclick=()=>{
-          native.scrollIntoView({block:'center',behavior:'smooth'});
-          native.focus({preventScroll:true});
-          expand(false);
-        };
-      }
-    }
+    make('button',panel,'Hide for this video').onclick=()=>{
+      dismissed.set(current,key(current));
+      refresh();
+    };
   }
   main.onclick=e=>{
-    const first=files(current)[0];
-    if (first) download(e,first.url); else options();
+    const first=current && files(current)[0];
+    if (first) download(e,first.url);
   };
   menu.onclick=options;
-  close.onclick=()=>{ dismissed.set(current,key(current)); refresh(); };
+
   root.addEventListener('keydown',e=>{ if(e.key==='Escape'){expand(false);main.focus();} });
   document.addEventListener('pointerdown',e=>{if(e.target!==host && !panel.hidden) expand(false);},true);
   for(const name of ['play','pause','loadedmetadata','emptied','fullscreenchange','visibilitychange','scroll','resize'])
@@ -179,5 +192,5 @@
     }
   });
   chrome.storage.local.get(defaults).then(s=>{settings=s;schedule();});
-  document.addEventListener('loadedmetadata',schedule,true);
+
 })();
