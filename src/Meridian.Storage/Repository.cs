@@ -10,12 +10,18 @@ public sealed class AppSettings
     public bool Categorize { get; set; } = true;
     public bool Dark { get; set; } = true;
     public bool BrowserEnabled { get; set; } = true;
+    public int Parallel { get; set; } = 2;
+    public long GlobalKiB { get; set; }
+    public bool Compact { get; set; }
+    public bool AutoTheme { get; set; }
+    public bool Notify { get; set; } = true;
     public int Segments { get; set; } = 4;
     public long LimitKiB { get; set; }
 }
 public sealed class Repository
 {
-    public static string DataRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Meridian");
+    public static string DataRoot => Environment.GetEnvironmentVariable("MERIDIAN_TEST_PROFILE") is { Length: > 0 } path && Path.IsPathFullyQualified(path)
+        ? Path.Combine(path, "Meridian") : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Meridian");
     private readonly string connectionString;
     public Repository()
     {

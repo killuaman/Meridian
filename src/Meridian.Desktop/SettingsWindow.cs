@@ -9,11 +9,21 @@ public sealed class SettingsWindow : Window
     {
         Title = "Settings · Meridian"; Width = 540; Height = 650; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel };
-        panel.Children.Add(new TextBlock { Text = "Make it yours.", FontSize = 26, Margin = new Thickness(0,0,0,22) });
+        panel.Children.Add(new TextBlock { Text = "Transfer settings", FontSize = 26, Margin = new Thickness(0,0,0,22) });
         TextBox Field(string label, string value) { panel.Children.Add(new TextBlock { Text = label }); var field = new TextBox { Text = value }; panel.Children.Add(field); return field; }
         var folder = Field("Default download folder", settings.DownloadFolder);
         var segments = Field("Connections per download · 1–16", settings.Segments.ToString());
         var limit = Field("Speed limit in KiB/s · 0 = unlimited", settings.LimitKiB.ToString());
+        var parallel = Field("Concurrent downloads · 1–6", settings.Parallel.ToString());
+        var global = Field("Combined limit in KiB/s · 0 = unlimited", settings.GlobalKiB.ToString());
+        CheckBox Option(string label, bool on) {
+            var box = new CheckBox { Content = label, IsChecked = on };
+            panel.Children.Add(box);
+            return box;
+        }
+        var compact = Option("Compact rows", settings.Compact);
+        var notify = Option("Windows completion and failure alerts", settings.Notify);
+        var auto = Option("Follow Windows appearance", settings.AutoTheme);
         var dark = new CheckBox { Content = "Dark appearance", IsChecked = settings.Dark }; panel.Children.Add(dark);
         var categorize = new CheckBox { Content = "Organize new files into category folders", IsChecked = settings.Categorize }; panel.Children.Add(categorize);
         var browser = new CheckBox { Content = "Accept Chrome download requests", IsChecked = settings.BrowserEnabled }; panel.Children.Add(browser);
@@ -21,6 +31,12 @@ public sealed class SettingsWindow : Window
         var save = new Button { Content = "Save settings", IsDefault = true }; panel.Children.Add(save);
         save.Click += (_,_) => {
             if (!int.TryParse(segments.Text, out var n) || n < 1 || n > 16 || !long.TryParse(limit.Text, out var speed) || speed < 0 || speed > 1048576 || !Path.IsPathFullyQualified(folder.Text)) { MessageBox.Show(this, "Check the folder, connections (1–16), and speed (0–1048576).", "Settings"); return; }
+            if (!int.TryParse(parallel.Text,out int count) || count is < 1 or > 6 ||
+                !long.TryParse(global.Text,out long cap) || cap is < 0 or > 1048576)
+            { MessageBox.Show(this,"Use 1–6 jobs and a combined limit of 0–1048576 KiB/s."); return; }
+            settings.Parallel = count; settings.GlobalKiB = cap;
+            settings.Compact = compact.IsChecked == true; settings.Notify = notify.IsChecked == true;
+            settings.AutoTheme = auto.IsChecked == true;
             settings.DownloadFolder = folder.Text; settings.Segments = n; settings.LimitKiB = speed;
             settings.Dark = dark.IsChecked == true; settings.Categorize = categorize.IsChecked == true; settings.BrowserEnabled = browser.IsChecked == true; DialogResult = true;
         };

@@ -16,7 +16,7 @@ public sealed class DownloadEngine : IDisposable
     public DownloadEngine(HttpMessageHandler? handler = null)
     {
         http = new(handler ?? Pool, handler != null) { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Meridian/0.1");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("Meridian/0.2");
         http.DefaultRequestHeaders.AcceptEncoding.ParseAdd("identity");
     }
     private async Task<HttpResponseMessage> Send(Uri uri, long? from, long? to, string? tag, CancellationToken ct)
@@ -28,8 +28,7 @@ public sealed class DownloadEngine : IDisposable
             if (tag != null) request.Headers.IfRange = new RangeConditionHeaderValue(EntityTagHeaderValue.Parse(tag));
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(30));
-            HttpResponseMessage response;
-            response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if ((int)response.StatusCode is 301 or 302 or 303 or 307 or 308)
             {
                 var location = response.Headers.Location;
@@ -222,7 +221,7 @@ public sealed class DownloadEngine : IDisposable
         private readonly object gate = new();
         private double next;
         private long bytesPerSecond = initial;
-        public void Set(long value) { lock (gate) { bytesPerSecond = value; next = 0; } }
+        public void Set(long value) { lock (gate) { if (value != bytesPerSecond) { bytesPerSecond = value; next = 0; } } }
         public Task WaitAsync(int count, CancellationToken ct)
         {
 

@@ -7,6 +7,9 @@ public sealed class DownloadRow(DownloadJob job) : INotifyPropertyChanged
     public DownloadJob Job { get; } = job;
     public double BytesPerSecond { get; set; }
     public string Name => Path.GetFileName(Job.Destination);
+    public string Category => DownloadRules.Category(Name);
+    public string Queue => Job.Queue;
+    public string Progress => Job.Total != null ? $"{Percent:0}%   {Size}" : Size;
     public string State => Job.State.ToString();
     public string Detail => Job.Error ?? (Job.StartAt > DateTimeOffset.Now && Job.State == DownloadState.Queued ? $"Scheduled: {Job.StartAt.Value.LocalDateTime:g}" : Job.Destination);
     public string Size => $"{Format(Job.Received)} / {(Job.Total.HasValue ? Format(Job.Total.Value) : "unknown")}";

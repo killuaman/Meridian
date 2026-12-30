@@ -20,20 +20,25 @@ public partial class MainWindow : Window
     private readonly AppSettings settings;
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
-    private CancellationTokenSource? active;
-    private DownloadRow? running;
-    private Task? transfer;
+    private sealed class Session(CancellationToken token)
+    {
+        public readonly CancellationTokenSource Stop = CancellationTokenSource.CreateLinkedTokenSource(token);
+        public long Bytes, Last;
+        public double Sample;
+        public Task Work = Task.CompletedTask;
+    }
+    private readonly Dictionary<DownloadRow, Session> sessions = [];
+    private bool dirty = true;
     private bool closing, allowClose;
     private bool browserDialogOpen;
     private readonly Stopwatch clock = Stopwatch.StartNew();
-    private long latestBytes, lastBytes;
-    private double lastSample;
     private string Cache => Path.Combine(Repository.DataRoot, "Parts");
     public MainWindow()
     {
         InitializeComponent(); DataContext = this;
         settings = repository.LoadSettings(); ApplyTheme();
         foreach (var job in repository.Load()) Rows.Add(new(job));
+        SetupView();
         timer.Tick += (_,_) => Tick(); timer.Start();
         Closing += OnClosing;
         _ = ListenAsync(lifetime.Token);
@@ -41,33 +46,45 @@ public partial class MainWindow : Window
     }
     private void Tick()
     {
-        Empty.Visibility = Rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Summary.Text = $"{Rows.Count} downloads  ·  {Rows.Count(x => x.Job.State == DownloadState.Completed)} complete  ·  {Rows.Count(x => x.Job.State == DownloadState.Queued)} queued";
-        if (running != null)
+        foreach (var (row, session) in sessions)
         {
             var now = clock.Elapsed.TotalSeconds;
-            var received = Interlocked.Read(ref latestBytes);
-            running.BytesPerSecond = Math.Max(0, received - lastBytes) / Math.Max(.1, now - lastSample);
-            running.Job.Received = received; lastBytes = received; lastSample = now;
-            running.Refresh();
+            var received = Interlocked.Read(ref session.Bytes);
+            row.BytesPerSecond = Math.Max(0, received-session.Last) / Math.Max(.1, now-session.Sample);
+            row.Job.Received = received;
+            session.Last = received;
+            session.Sample = now;
+            row.Refresh();
         }
-        if (running == null && !closing)
+        if (!closing && sessions.Count < settings.Parallel && (dirty || DateTimeOffset.Now >= wake))
         {
-            var next = Rows.FirstOrDefault(x => x.Job.State == DownloadState.Queued && (x.Job.StartAt == null || x.Job.StartAt <= DateTimeOffset.Now));
-            if (next != null) transfer = RunAsync(next);
+            wake = DateTimeOffset.MaxValue;
+            foreach (var row in Rows.Where(r => r.Job.State == DownloadState.Queued).ToArray())
+            {
+                if (sessions.Count >= settings.Parallel) break;
+                if (row.Job.StartAt is { } due && due > DateTimeOffset.Now)
+                { if (due < wake) wake = due; continue; }
+                if (sessions.ContainsKey(row)) continue;
+                var session = new Session(lifetime.Token);
+                sessions.Add(row, session);
+                session.Work = RunAsync(row, session);
+            }
         }
+        if (dirty) UpdateView();
     }
-    private async Task RunAsync(DownloadRow row)
+    private DateTimeOffset wake;
+    private async Task RunAsync(DownloadRow row, Session session)
     {
-        running = row; active = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var active = session.Stop;
+        dirty = true;
         row.Job.State = DownloadState.Downloading; row.Job.Error = null;
-        latestBytes = lastBytes = row.Job.Received; lastSample = clock.Elapsed.TotalSeconds; row.Refresh();
+        session.Bytes = session.Last = row.Job.Received; session.Sample = clock.Elapsed.TotalSeconds; row.Refresh();
         try
         {
             repository.Save(row.Job);
             using var engine = new DownloadEngine();
             // Keep high-frequency transfer reports off WPF's dispatcher queue.
-            await engine.RunAsync(row.Job, Cache, () => repository.Save(row.Job), new InlineProgress(p => Interlocked.Exchange(ref latestBytes, p.Received)), active.Token);
+            await engine.RunAsync(row.Job, Cache, () => repository.Save(row.Job), new InlineProgress(p => Interlocked.Exchange(ref session.Bytes, p.Received)), active.Token);
             row.Job.State = DownloadState.Completed;
             row.Job.Received = row.Job.Total ?? new FileInfo(row.Job.Destination).Length;
         }
@@ -76,14 +93,19 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             row.Job.State = DownloadState.Failed;
-            row.Job.Error = ex is HttpRequestException { StatusCode: { } status } ? $"HTTP {(int)status}. Check access or retry." : ex is InvalidDataException ? "Server changed or rejected a range. Retry to re-check." : "Transfer failed. Check connection, destination access, and disk space; then retry.";
+            row.Job.Error = ex is ChecksumException ? "SHA-256 mismatch. Check the source before retrying."
+                : ex is InsufficientSpaceException ? "Free space on the cache and destination drives, then retry."
+                : ex is HttpRequestException { StatusCode: System.Net.HttpStatusCode.Forbidden or System.Net.HttpStatusCode.Gone } ? "Access denied or expired. Replace the URL with an authorized link."
+                : ex is HttpRequestException { StatusCode: { } status } ? $"HTTP {(int)status}. Check access or retry." : ex is InvalidDataException ? "Server changed or rejected a range. Retry to re-check." : "Transfer failed. Check connection, destination access, and disk space; then retry.";
         }
         finally
         {
-            if (row.Job.State != DownloadState.Completed) row.Job.Received = Interlocked.Read(ref latestBytes);
+            if (row.Job.State != DownloadState.Completed) row.Job.Received = Interlocked.Read(ref session.Bytes);
             if (row.Job.State == DownloadState.Cancelled) DeleteParts(row.Job);
             try { repository.Save(row.Job); } catch { MessageBox.Show(this, "Could not save download history. Check disk space.", "Meridian"); }
-            row.BytesPerSecond = 0; row.Refresh(); active.Dispose(); active = null; running = null;
+            row.BytesPerSecond = 0; row.Refresh(); active.Dispose(); sessions.Remove(row); dirty = true;
+            if (!closing && settings.Notify && row.Job.State is DownloadState.Completed or DownloadState.Failed)
+                Notify(row.State);
         }
     }
     private sealed class InlineProgress(Action<TransferProgress> callback) : IProgress<TransferProgress> { public void Report(TransferProgress value) => callback(value); }
@@ -92,32 +114,41 @@ public partial class MainWindow : Window
     {
         var dialog = new AddDownloadWindow(settings, url) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Job == null) return false;
-        repository.Save(dialog.Job); Rows.Add(new(dialog.Job)); return true;
+        if (!ConfirmNew(dialog.Job.Url)) return false;
+        repository.Save(dialog.Job); Rows.Add(new(dialog.Job)); dirty = true; return true;
     }
     private DownloadRow? Selected => Downloads.SelectedItem as DownloadRow;
     private void Pause_Click(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } row) return;
-        if (row == running) { active?.Cancel(); return; }
-        if (row.Job.State == DownloadState.Queued) { row.Job.State = DownloadState.Paused; SaveRow(row); }
+        foreach (var row in Selection())
+            if (sessions.TryGetValue(row, out var session)) session.Stop.Cancel();
+            else if (row.Job.State == DownloadState.Queued) { row.Job.State = DownloadState.Paused; SaveRow(row); }
     }
+    private DownloadRow[] Selection() => Downloads.SelectedItems.Cast<DownloadRow>().ToArray();
     private void Resume_Click(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } row || row == running || row.Job.State is DownloadState.Completed or DownloadState.Queued) return;
-        row.Job.State = DownloadState.Queued; row.Job.Error = null; row.Job.StartAt = null; SaveRow(row);
+        foreach (var row in Selection())
+        {
+            if (sessions.ContainsKey(row) || row.Job.State is DownloadState.Completed or DownloadState.Queued) continue;
+            row.Job.State = DownloadState.Queued; row.Job.Error = null; row.Job.StartAt = null; SaveRow(row);
+        }
     }
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        if (Selected is not { } row || row.Job.State == DownloadState.Completed) return;
-        row.Job.State = DownloadState.Cancelled;
-        if (row == running) active?.Cancel(); else { DeleteParts(row.Job); SaveRow(row); }
+        foreach (var row in Selection())
+        {
+            if (row.Job.State == DownloadState.Completed) continue;
+            row.Job.State = DownloadState.Cancelled;
+            if (sessions.TryGetValue(row, out var session)) session.Stop.Cancel();
+            else { DeleteParts(row.Job); SaveRow(row); }
+        }
     }
     private void DeleteParts(DownloadJob job)
     {
         try { var dir = Path.Combine(Cache, job.Id.ToString("N")); if (Directory.Exists(dir)) Directory.Delete(dir, true); job.Received = 0; job.Parts.Clear(); }
         catch { job.Error = "Cancelled. Some temporary files could not be removed."; }
     }
-    private void SaveRow(DownloadRow row) { try { repository.Save(row.Job); } catch { MessageBox.Show(this, "Could not save history."); } row.Refresh(); }
+    private void SaveRow(DownloadRow row) { dirty = true; try { repository.Save(row.Job); } catch { MessageBox.Show(this, "Could not save history."); } row.Refresh(); }
     private void Folder_Click(object sender, RoutedEventArgs e)
     {
         if (Selected is not { } row) return;
@@ -129,7 +160,11 @@ public partial class MainWindow : Window
     }
     private void ApplyTheme()
     {
-        var colors = settings.Dark ? new[] {"#101318","#1B2028","#F0F3F8","#9DA9BB","#303845","#89E0C2"} : new[] {"#F5F7FA","#FFFFFF","#172132","#5D6B7D","#DCE2EA","#83D9BA"};
+        dirty = true;
+        Downloads.RowHeight = settings.Compact ? 50 : 66;
+        DownloadEngine.SharedLimit.Set(settings.GlobalKiB * 1024);
+        var dark = settings.AutoTheme ? Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is 0 : settings.Dark;
+        var colors = dark ? new[] {"#101318","#1B2028","#F0F3F8","#9DA9BB","#303845","#89E0C2"} : new[] {"#F5F7FA","#FFFFFF","#172132","#5D6B7D","#DCE2EA","#83D9BA"};
         var keys = new[] {"Canvas","Panel","Ink","Muted","Line","Accent"};
         for (int i = 0; i < keys.Length; i++) Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
     }
@@ -163,8 +198,8 @@ public partial class MainWindow : Window
         if (allowClose) return;
         e.Cancel = true;
         if (closing) return;
-        closing = true; timer.Stop(); lifetime.Cancel(); active?.Cancel();
-        if (transfer != null) await transfer;
+        closing = true; timer.Stop(); lifetime.Cancel(); await Task.WhenAll(sessions.Values.Select(s => s.Work).ToArray());
+        alert?.Dispose();
         // A completed transfer can resume synchronously inside Closing.
         // Let WPF finish cancelling this close before requesting another.
         await Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);

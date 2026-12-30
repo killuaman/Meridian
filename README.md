@@ -1,6 +1,6 @@
 # Meridian
 
-An original, MIT-licensed Windows download manager. **0.1.0 engineering preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
+An original, MIT-licensed Windows download manager. **0.2.0 engineering preview.** Built from scratch; no IDM source code, branding, assets, or private protocols are used.
 
 This is the first functional version, not a production-ready IDM replacement. It contains a real HTTP download engine, WPF application, SQLite persistence, Chrome MV3 extension, native messaging bridge, and Inno Setup recipe. See `docs/VALIDATION.md` for exactly what has been executed and what remains Windows-only.
 
@@ -38,8 +38,8 @@ To create the app, extension ZIP, and Windows setup executable:
 Outputs:
 
 - `artifacts/app/Meridian.exe` — self-contained Windows app.
-- `artifacts/Meridian-Chrome-0.1.0.zip` — unpacked-extension distribution package.
-- `artifacts/Meridian-Setup-0.1.0-x64.exe` — generated only when Inno Setup succeeds.
+- `artifacts/Meridian-Chrome-0.2.0.zip` — unpacked-extension distribution package.
+- `artifacts/Meridian-Setup-0.2.0-x64.exe` — generated only when Inno Setup succeeds.
 
 There is no code signing or Web Store publication in this preview. Review dependency updates and sign the installer before a public release. The included CI workflow builds on Windows and uploads artifacts. See [Windows test results](docs/WINDOWS-QA.md) for the local fixes.
 

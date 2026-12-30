@@ -19,6 +19,8 @@ var tests = new (string, Func<Task>)[] {
     ("transient failure retries", () => Transfer("retry")),
     ("interrupted body retries from partial bytes", () => Transfer("interrupt")),
     ("aggregate speed limiter", Limit),
+    ("429 probe honors retry-after", Throttle),
+    ("forbidden link fails promptly", Forbidden),
     ("hash verified before commit", () => Integrity(false)),
     ("checksum mismatch blocks rename", () => Integrity(true)),
     ("parallel downloads", () => Task.WhenAll(Transfer("plain"), Transfer("range"))),
@@ -57,6 +59,21 @@ static async Task Transfer(string mode) {
     await engine.RunAsync(fixture.Job, fixture.Root, ()=>{},null,CancellationToken.None);
     Check(File.ReadAllBytes(fixture.Job.Destination).SequenceEqual(mode=="empty"?[]:fixture.Handler.Data),"bytes differ");
     Check(mode is "range" or "redirect" or "retry" or "interrupt" ? fixture.Job.Parts.Count==4 : fixture.Job.Parts.Count==1,"wrong segment strategy");
+}
+static async Task Throttle()
+{
+    using var f=new Fixture("busy"); using var engine=new DownloadEngine(f.Handler);
+    var clock=System.Diagnostics.Stopwatch.StartNew();
+    await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None);
+    Check(clock.ElapsedMilliseconds>=1900 && File.ReadAllBytes(f.Job.Destination).SequenceEqual(f.Handler.Data),"retry timing or bytes");
+}
+static async Task Forbidden()
+{
+    using var f=new Fixture("expired"); using var engine=new DownloadEngine(f.Handler);
+    try { await engine.RunAsync(f.Job,f.Root,()=>{},null,CancellationToken.None); }
+    catch(HttpRequestException e) when(e.StatusCode==HttpStatusCode.Forbidden)
+    { Check(f.Handler.Denials==1,"authorization failure retried"); return; }
+    throw new Exception("expired URL accepted");
 }
 static async Task Integrity(bool mismatch)
 {
@@ -133,6 +150,7 @@ sealed class FakeServer(string mode):HttpMessageHandler {
     public string Tag {get;set;}="\"v1\"";
     public long BytesServed;
     public System.Collections.Concurrent.ConcurrentBag<(long From,long To)> Requests {get;}=[];
+    public int Denials;
     private int failures;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken ct) {
         ct.ThrowIfCancellationRequested();
@@ -141,6 +159,12 @@ sealed class FakeServer(string mode):HttpMessageHandler {
         }
         var range=request.Headers.Range?.Ranges.SingleOrDefault();
         var probe=range?.From==0 && range?.To==0;
+        if(mode=="expired") { Denials++; return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden)); }
+        if(mode=="busy" && probe && Interlocked.Increment(ref failures)==1) {
+            var busy = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+            busy.Headers.RetryAfter = new RetryConditionHeaderValue(TimeSpan.FromSeconds(2));
+            return Task.FromResult(busy);
+        }
         if(mode=="retry" && !probe && Interlocked.Increment(ref failures)==1) throw new HttpRequestException("transient fixture");
         if(mode=="empty") { var empty=new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable){Content=new ByteArrayContent([])}; empty.Content.Headers.ContentRange=new ContentRangeHeaderValue(0); return Task.FromResult(empty); }
         var ranged=range!=null && mode is not ("plain" or "unknown");

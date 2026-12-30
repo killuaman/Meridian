@@ -2,10 +2,13 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <AssemblyName>Meridian</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
     <ProjectReference Include="../Meridian.Core/Meridian.Core.csproj" />
     <ProjectReference Include="../Meridian.Storage/Meridian.Storage.csproj" />
     <ProjectReference Include="../Meridian.Protocol/Meridian.Protocol.csproj" />
