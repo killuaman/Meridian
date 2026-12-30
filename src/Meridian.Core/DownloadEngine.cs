@@ -8,10 +8,14 @@ public sealed class DownloadEngine : IDisposable
 {
     private readonly HttpClient http;
     public static RateLimiter SharedLimit { get; } = new(0);
-    private static readonly SocketsHttpHandler Pool = new() {
-        AllowAutoRedirect = false, AutomaticDecompression = DecompressionMethods.None,
-        UseCookies = false, ConnectTimeout = TimeSpan.FromSeconds(20),
-        PooledConnectionLifetime = TimeSpan.FromMinutes(5), MaxConnectionsPerServer = 16
+    private static readonly SocketsHttpHandler Pool = new()
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = DecompressionMethods.None,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(20),
+        PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+        MaxConnectionsPerServer = 16
     };
     public DownloadEngine(HttpMessageHandler? handler = null)
     {
@@ -73,6 +77,17 @@ public sealed class DownloadEngine : IDisposable
         var uri = DownloadRules.ValidateUrl(job.Url);
         var dir = Path.Combine(cacheRoot, job.Id.ToString("N"));
         Directory.CreateDirectory(dir);
+        if (File.Exists(job.Destination))
+        {
+            if (job.ActualHash != null && (string.IsNullOrEmpty(job.ExpectedHash) ||
+                job.ExpectedHash.Equals(job.ActualHash, StringComparison.OrdinalIgnoreCase)))
+            {
+                await using var existing = File.OpenRead(job.Destination);
+                var hash = await System.Security.Cryptography.SHA256.HashDataAsync(existing, ct).ConfigureAwait(false);
+                if (Convert.ToHexString(hash) == job.ActualHash) return;
+            }
+            throw new IOException("Destination already exists.");
+        }
         job.ActualHash = null;
         using var probe = await Probe(uri, ct).ConfigureAwait(false);
         // Empty files can answer the range probe with 416 and Content-Range: bytes */0.
@@ -91,8 +106,8 @@ public sealed class DownloadEngine : IDisposable
         job.Total = total; job.ETag = tag; job.Ranged = ranged;
         checkpoint(); // Persist layout and validator BEFORE any part bytes are written.
         probe.Dispose();
-        var lengths = job.Parts.Select((p,i) => File.Exists(PartPath(dir,i)) ? new FileInfo(PartPath(dir,i)).Length : 0).ToArray();
-        if (total is long size)
+        var lengths = job.Parts.Select((p, i) => File.Exists(PartPath(dir, i)) ? new FileInfo(PartPath(dir, i)).Length : 0).ToArray();
+        if (total is long size && !job.Destination.StartsWith(@"\\") && !dir.StartsWith(@"\\"))
         {
             var dest = Path.GetPathRoot(job.Destination)!;
             var cache = Path.GetPathRoot(dir)!;
@@ -149,6 +164,8 @@ public sealed class DownloadEngine : IDisposable
             // Preserve Windows internet-zone handling; never execute downloaded files.
             if (OperatingSystem.IsWindows()) await File.WriteAllTextAsync(assembling + ":Zone.Identifier", "[ZoneTransfer]\r\nZoneId=3\r\n", ct).ConfigureAwait(false);
             ct.ThrowIfCancellationRequested();
+            checkpoint(); // A retry can reconcile a crash between rename and the final database update.
+            ct.ThrowIfCancellationRequested();
             File.Move(assembling, job.Destination, false);
         }
         finally { if (File.Exists(assembling)) File.Delete(assembling); }
@@ -189,7 +206,8 @@ public sealed class DownloadEngine : IDisposable
                     else if (response.StatusCode != HttpStatusCode.OK) throw new InvalidDataException("Expected a complete response.");
                     await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
                     await using var output = new FileStream(path, have > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write, FileShare.Read, 65536, true);
-                    var buffer = new byte[65536];
+                    var budget = limiter.ChunkSize(SharedLimit.ChunkSize(65536));
+                    var buffer = new byte[budget];
                     while (true)
                     {
                         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -222,12 +240,19 @@ public sealed class DownloadEngine : IDisposable
         private double next;
         private long bytesPerSecond = initial;
         public void Set(long value) { lock (gate) { if (value != bytesPerSecond) { bytesPerSecond = value; next = 0; } } }
+        public int ChunkSize(int max)
+        {
+            lock (gate) return bytesPerSecond > 0 ? (int)Math.Clamp(bytesPerSecond / 8, 128, max) : max;
+        }
         public Task WaitAsync(int count, CancellationToken ct)
         {
 
             double until;
-            lock (gate) { if (bytesPerSecond <= 0) return Task.CompletedTask;
-                next = Math.Max(next, clock.Elapsed.TotalSeconds) + (double)count / bytesPerSecond; until = next - clock.Elapsed.TotalSeconds; }
+            lock (gate)
+            {
+                if (bytesPerSecond <= 0) return Task.CompletedTask;
+                next = Math.Max(next, clock.Elapsed.TotalSeconds) + (double)count / bytesPerSecond; until = next - clock.Elapsed.TotalSeconds;
+            }
             return Task.Delay(TimeSpan.FromSeconds(until), ct);
         }
     }

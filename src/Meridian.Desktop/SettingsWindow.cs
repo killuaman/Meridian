@@ -3,20 +3,27 @@ using System.Windows;
 using System.Windows.Controls;
 using Meridian.Storage;
 namespace Meridian.Desktop;
+
 public sealed class SettingsWindow : Window
 {
     public SettingsWindow(AppSettings settings)
     {
         Title = "Settings · Meridian"; Width = 540; Height = 650; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel };
-        panel.Children.Add(new TextBlock { Text = "Transfer settings", FontSize = 26, Margin = new Thickness(0,0,0,22) });
+        panel.Children.Add(new TextBlock { Text = "Transfer settings", FontSize = 26, Margin = new Thickness(0, 0, 0, 22) });
         TextBox Field(string label, string value) { panel.Children.Add(new TextBlock { Text = label }); var field = new TextBox { Text = value }; panel.Children.Add(field); return field; }
         var folder = Field("Default download folder", settings.DownloadFolder);
+        var cache = Field("Temporary folder for new downloads · blank for default", settings.TempFolder);
+        static string FormatMap(Dictionary<string, int> map) => string.Join(Environment.NewLine, map.Select(x => $"{x.Key}={x.Value}"));
+        var hosts = Field("Connections per site · one host=limit per line", FormatMap(settings.ServerLimits));
+        var queues = Field("Concurrent jobs per queue · one name=limit per line", FormatMap(settings.QueueLimits));
+        foreach (var box in new[] { hosts, queues }) { box.AcceptsReturn = true; box.MinLines = 2; }
         var segments = Field("Connections per download · 1–16", settings.Segments.ToString());
         var limit = Field("Speed limit in KiB/s · 0 = unlimited", settings.LimitKiB.ToString());
         var parallel = Field("Concurrent downloads · 1–6", settings.Parallel.ToString());
         var global = Field("Combined limit in KiB/s · 0 = unlimited", settings.GlobalKiB.ToString());
-        CheckBox Option(string label, bool on) {
+        CheckBox Option(string label, bool on)
+        {
             var box = new CheckBox { Content = label, IsChecked = on };
             panel.Children.Add(box);
             return box;
@@ -27,13 +34,34 @@ public sealed class SettingsWindow : Window
         var dark = new CheckBox { Content = "Dark appearance", IsChecked = settings.Dark }; panel.Children.Add(dark);
         var categorize = new CheckBox { Content = "Organize new files into category folders", IsChecked = settings.Categorize }; panel.Children.Add(categorize);
         var browser = new CheckBox { Content = "Accept Chrome download requests", IsChecked = settings.BrowserEnabled }; panel.Children.Add(browser);
-        panel.Children.Add(new TextBlock { Text = "Enable automatic interception and edit excluded websites in the Chrome extension options. Connection and speed settings apply to new downloads.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,14,0,24) });
+        panel.Children.Add(new TextBlock { Text = "Enable automatic interception and edit excluded websites in the Chrome extension options. Connection and speed settings apply to new downloads.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 24) });
         var save = new Button { Content = "Save settings", IsDefault = true }; panel.Children.Add(save);
-        save.Click += (_,_) => {
+        save.Click += (_, _) =>
+        {
             if (!int.TryParse(segments.Text, out var n) || n < 1 || n > 16 || !long.TryParse(limit.Text, out var speed) || speed < 0 || speed > 1048576 || !Path.IsPathFullyQualified(folder.Text)) { MessageBox.Show(this, "Check the folder, connections (1–16), and speed (0–1048576).", "Settings"); return; }
-            if (!int.TryParse(parallel.Text,out int count) || count is < 1 or > 6 ||
-                !long.TryParse(global.Text,out long cap) || cap is < 0 or > 1048576)
-            { MessageBox.Show(this,"Use 1–6 jobs and a combined limit of 0–1048576 KiB/s."); return; }
+            if (!int.TryParse(parallel.Text, out int count) || count is < 1 or > 6 ||
+                !long.TryParse(global.Text, out long cap) || cap is < 0 or > 1048576)
+            { MessageBox.Show(this, "Use 1–6 jobs and a combined limit of 0–1048576 KiB/s."); return; }
+            static Dictionary<string, int> ParseMap(string text, int max)
+            {
+                var map = new Dictionary<string, int>();
+                foreach (var line in text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+                {
+                    var parts = line.Split('=', StringSplitOptions.TrimEntries);
+                    if (parts.Length != 2 || parts[0].Length == 0 || !int.TryParse(parts[1], out var limit) || limit < 1 || limit > max)
+                        throw new FormatException();
+                    map[parts[0].ToLowerInvariant()] = limit;
+                }
+                return map;
+            }
+            try
+            {
+                var servers = ParseMap(hosts.Text, 16);
+                var limits = ParseMap(queues.Text, 6);
+                if (cache.Text.Trim().Length > 0 && !Path.IsPathFullyQualified(cache.Text.Trim())) throw new FormatException();
+                settings.ServerLimits = servers; settings.QueueLimits = limits; settings.TempFolder = cache.Text.Trim();
+            }
+            catch (FormatException) { MessageBox.Show(this, "Check the cache path and limits. Use host=1–16 or queue=1–6."); return; }
             settings.Parallel = count; settings.GlobalKiB = cap;
             settings.Compact = compact.IsChecked == true; settings.Notify = notify.IsChecked == true;
             settings.AutoTheme = auto.IsChecked == true;

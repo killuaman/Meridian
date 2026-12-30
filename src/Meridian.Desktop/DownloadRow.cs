@@ -2,10 +2,12 @@ using System.ComponentModel;
 using System.IO;
 using Meridian.Core;
 namespace Meridian.Desktop;
+
 public sealed class DownloadRow(DownloadJob job) : INotifyPropertyChanged
 {
     public DownloadJob Job { get; } = job;
     public double BytesPerSecond { get; set; }
+    public Queue<double> Samples { get; } = new();
     public string Name => Path.GetFileName(Job.Destination);
     public string Category => DownloadRules.Category(Name);
     public string Queue => Job.Queue;

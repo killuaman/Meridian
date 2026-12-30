@@ -6,3 +6,6 @@ artifacts/
 *.db
 *.part
 *.assembling
+
+__pycache__/
+*.pyc

@@ -4,12 +4,16 @@ using System.Text.Json;
 using Meridian.Core;
 using Microsoft.Data.Sqlite;
 namespace Meridian.Storage;
+
 public sealed class AppSettings
 {
     public string DownloadFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads", "Meridian");
     public bool Categorize { get; set; } = true;
     public bool Dark { get; set; } = true;
     public bool BrowserEnabled { get; set; } = true;
+    public string TempFolder { get; set; } = "";
+    public Dictionary<string, int> ServerLimits { get; set; } = new();
+    public Dictionary<string, int> QueueLimits { get; set; } = new();
     public int Parallel { get; set; } = 2;
     public long GlobalKiB { get; set; }
     public bool Compact { get; set; }

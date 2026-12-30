@@ -5,35 +5,39 @@ using System.Windows.Threading;
 using Meridian.Core;
 using Meridian.Storage;
 namespace Meridian.Desktop;
+
 public sealed class AddDownloadWindow : Window
 {
     public DownloadJob? Job { get; private set; }
     public AddDownloadWindow(AppSettings settings, string initial = "")
     {
         Title = "New download · Meridian"; Width = 590; Height = 710; ResizeMode = ResizeMode.NoResize; WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        if (!string.IsNullOrEmpty(initial)) {
+        if (!string.IsNullOrEmpty(initial))
+        {
             var expiry = new DispatcherTimer { Interval = TimeSpan.FromMinutes(2) };
             expiry.Tick += (_, _) => { expiry.Stop(); DialogResult = false; };
             Loaded += (_, _) => expiry.Start(); Closed += (_, _) => expiry.Stop();
         }
         var panel = new StackPanel { Margin = new Thickness(28) }; Content = new ScrollViewer { Content = panel };
-        panel.Children.Add(new TextBlock { Text = "New download", FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0,0,0,20) });
+        panel.Children.Add(new TextBlock { Text = "New download", FontSize = 26, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 20) });
         panel.Children.Add(new TextBlock { Text = "Download URL (public HTTP / HTTPS)" });
         var url = new TextBox { Text = initial }; panel.Children.Add(url);
         panel.Children.Add(new TextBlock { Text = "Save folder" });
         var folder = new TextBox { Text = settings.DownloadFolder }; panel.Children.Add(folder);
         panel.Children.Add(new TextBlock { Text = "Start at local time (optional, e.g. 2026-10-28 23:00)" });
         var schedule = new TextBox(); panel.Children.Add(schedule);
-        panel.Children.Add(new TextBlock { Text = "The app must remain open for scheduled downloads.\nBrowser cookies and login headers are never copied.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,22) });
+        panel.Children.Add(new TextBlock { Text = "The app must remain open for scheduled downloads.\nBrowser cookies and login headers are never copied.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 22) });
         panel.Children.Add(new TextBlock { Text = "Queue name" });
         var queue = new TextBox { Text = "Default", MaxLength = 48 }; panel.Children.Add(queue);
         panel.Children.Add(new TextBlock { Text = "Expected SHA-256 (optional)" });
         var hash = new TextBox(); panel.Children.Add(hash);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         var add = new Button { Content = "Add to queue", IsDefault = true }; var cancel = new Button { Content = "Cancel", IsCancel = true }; buttons.Children.Add(add); buttons.Children.Add(cancel); panel.Children.Add(buttons);
-        add.Click += (_,_) => {
-            try {
-                DownloadRules.ValidateUrl(url.Text.Trim());
+        add.Click += (_, _) =>
+        {
+            try
+            {
+                var source = DownloadRules.ValidateUrl(url.Text.Trim());
                 var name = DownloadRules.FileName(url.Text.Trim());
                 if (!Path.IsPathFullyQualified(folder.Text.Trim())) throw new ArgumentException("Use an absolute folder path.");
                 var parent = Path.GetFullPath(folder.Text.Trim());
@@ -42,17 +46,20 @@ public sealed class AddDownloadWindow : Window
                 var suffix = Guid.NewGuid().ToString("N")[..8];
                 var destination = Path.Combine(parent, Path.GetFileNameWithoutExtension(name) + "-" + suffix + Path.GetExtension(name));
                 DateTimeOffset? start = null;
-                if (!string.IsNullOrWhiteSpace(schedule.Text)) {
+                if (!string.IsNullOrWhiteSpace(schedule.Text))
+                {
                     if (!DateTimeOffset.TryParse(schedule.Text, out var parsed)) throw new ArgumentException("Enter a valid local date and time.");
                     start = parsed;
                 }
                 var digest = hash.Text.Trim();
-                if (digest.Length != 0 && (digest.Length != 64 || !digest.All(Uri.IsHexDigit))) {
-                    MessageBox.Show(this,"SHA-256 must contain 64 hexadecimal characters."); return;
+                if (digest.Length != 0 && (digest.Length != 64 || !digest.All(Uri.IsHexDigit)))
+                {
+                    MessageBox.Show(this, "SHA-256 must contain 64 hexadecimal characters."); return;
                 }
-                Job = new() { Queue = string.IsNullOrWhiteSpace(queue.Text) ? "Default" : queue.Text.Trim(), ExpectedHash = digest, Url = url.Text.Trim(), Destination = destination, Segments = settings.Segments, LimitBytesPerSecond = settings.LimitKiB * 1024, StartAt = start };
+                Job = new() { CacheRoot = settings.TempFolder.Length == 0 ? null : Path.Combine(settings.TempFolder, "MeridianParts"), Queue = string.IsNullOrWhiteSpace(queue.Text) ? "Default" : queue.Text.Trim(), ExpectedHash = digest, Url = url.Text.Trim(), Destination = destination, Segments = settings.ServerLimits.GetValueOrDefault(source.Host.ToLowerInvariant(), settings.Segments), LimitBytesPerSecond = settings.LimitKiB * 1024, StartAt = start };
                 DialogResult = true;
-            } catch { MessageBox.Show(this, "Check the URL, absolute folder path, and scheduled date.", "Check download"); }
+            }
+            catch { MessageBox.Show(this, "Check the URL, absolute folder path, and scheduled date.", "Check download"); }
         };
     }
 }

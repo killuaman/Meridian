@@ -26,7 +26,7 @@ class Handler(BaseHTTPRequestHandler):
    for offset in range(start,end+1,32768):
     self.wfile.write(data[offset:min(offset+32768,end+1)])
     if self.path.startswith('/slow'): time.sleep(.08)
-  except (BrokenPipeError,ConnectionResetError): pass
+  except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError): pass
  def log_message(self,*args): pass
 if __name__=='__main__':
  print('Fixture: http://127.0.0.1:8765/file.zip',flush=True)
