@@ -4,6 +4,7 @@
     <TargetFramework>net10.0-windows</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Meridian.ico</ApplicationIcon>
     <AssemblyName>Meridian</AssemblyName>
   </PropertyGroup>
   <ItemGroup>

@@ -203,6 +203,7 @@ public partial class MainWindow : Window
         var colors = dark ? new[] { "#0C0E13", "#14171F", "#F2F3FA", "#A6ACBE", "#303546", "#B0B6F0", "#2B3042", "#1E2230" } : new[] { "#FFFFFF", "#F5F6FB", "#181D32", "#58627C", "#E0E4EF", "#5743C6", "#EAE7FF", "#E9EBF4" };
         var keys = new[] { "Canvas", "Panel", "Ink", "Muted", "Line", "Accent", "Tint", "Tile" };
         for (int i = 0; i < keys.Length; i++) Application.Current.Resources[keys[i]] = new SolidColorBrush((Color)ColorConverter.ConvertFromString(colors[i]));
+        foreach (Window window in Application.Current.Windows) WindowBrand.Apply(window);
     }
     private async Task ListenAsync(CancellationToken ct)
     {

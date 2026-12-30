@@ -10,7 +10,12 @@
 <DockPanel>
 <Border DockPanel.Dock="Top" Height="82" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1">
 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="17,0">
-<Border Width="32" Height="32" CornerRadius="8" Background="#5146E1"><Path Fill="White" Data="M7,8L16,16 25,8 25,13 16,21 7,13Z M7,15L11,19 11,24 7,24Z M25,15L21,19 21,24 25,24Z"/></Border>
+<Viewbox Width="40" Height="40" AutomationProperties.Name="Meridian">
+<Canvas Width="256" Height="256" UseLayoutRounding="False">
+<Rectangle Width="256" Height="256" RadiusX="50" RadiusY="50" Fill="#1A1C20"/>
+<Path Fill="#628FFF" Data="M70,47 L128,105 186,47 186,70 128,128 70,70 Z M74,128 L90,144 90,177 74,189 Z M182,128 L166,144 166,177 182,189 Z"/>
+<Path Fill="#F6F5F1" Data="M47,63 L128,143 209,63 209,209 193,197 193,102 128,166 63,102 63,197 47,209 Z"/>
+</Canvas></Viewbox>
 <StackPanel Margin="11,0,0,0"><TextBlock Text="Meridian" FontWeight="SemiBold" FontSize="18"/><TextBlock x:Name="VersionLabel" Text="Download Manager v0.4" Foreground="{DynamicResource Muted}" FontSize="11"/></StackPanel></StackPanel></Border>
 <DockPanel DockPanel.Dock="Bottom" x:Name="Preferences" Margin="12,8">
 <Button DockPanel.Dock="Top" Content="Settings" Click="Settings_Click" Tag="&#xE713;" HorizontalContentAlignment="Left"/>

@@ -16,7 +16,7 @@ public partial class MainWindow
     {
         try
         {
-            alert ??= new Forms.NotifyIcon { Icon = System.Drawing.SystemIcons.Information, Visible = true, Text = "Meridian" };
+            alert ??= new Forms.NotifyIcon { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Information, Visible = true, Text = "Meridian" };
             alert.ShowBalloonTip(3500, "Meridian", "Download " + state.ToLowerInvariant(), Forms.ToolTipIcon.Info);
         }
         catch (System.ComponentModel.Win32Exception) { }
