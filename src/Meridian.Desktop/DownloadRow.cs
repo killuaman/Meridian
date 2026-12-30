@@ -10,7 +10,7 @@ public sealed class DownloadRow(DownloadJob job) : INotifyPropertyChanged
     public Queue<double> Samples { get; } = new();
     public string Name => Path.GetFileName(Job.Destination);
     public string DisplayName => System.Text.RegularExpressions.Regex.Replace(Name, @"-[a-f0-9]{8}(?=\.[^.]+$|$)", "");
-    public string Percentage => Job.Total.HasValue ? $"{Percent:0}%" : "—";
+    public string Percentage => Job.Total.HasValue || Job.State == DownloadState.Completed ? $"{Percent:0}%" : "…";
     public string ToggleIcon => Job.State switch { DownloadState.Completed => "\uE73E", DownloadState.Downloading or DownloadState.Queued => "\uE769", _ => "\uE768" };
     public string ToggleTip => Job.State switch { DownloadState.Completed => "View result", DownloadState.Downloading or DownloadState.Queued => "Pause transfer", _ => "Resume transfer" };
     public string Caption => Job.Error ?? (Job.StartAt > DateTimeOffset.Now && Job.State == DownloadState.Queued ? Detail : Category + " • " + Queue);
@@ -30,8 +30,8 @@ public sealed class DownloadRow(DownloadJob job) : INotifyPropertyChanged
     public string Detail => Job.Error ?? (Job.StartAt > DateTimeOffset.Now && Job.State == DownloadState.Queued ? $"Scheduled: {Job.StartAt.Value.LocalDateTime:g}" : Job.Destination);
     public string Size => $"{Format(Job.Received)} / {(Job.Total.HasValue ? Format(Job.Total.Value) : "unknown")}";
     public double Percent => Job.Total > 0 ? Math.Clamp(100d * Job.Received / Job.Total.Value, 0, 100) : Job.State == DownloadState.Completed ? 100 : 0;
-    public string Speed => Job.State == DownloadState.Downloading ? Format((long)BytesPerSecond) + "/s" : "—";
-    public string Eta => Job.State == DownloadState.Downloading && BytesPerSecond > 0 && Job.Total.HasValue ? TimeSpan.FromSeconds(Math.Max(0, Job.Total.Value - Job.Received) / BytesPerSecond).ToString(@"hh\:mm\:ss") : "—";
+    public string Speed => Job.State == DownloadState.Downloading ? Format((long)BytesPerSecond) + "/s" : string.Empty;
+    public string Eta => Job.State == DownloadState.Downloading && BytesPerSecond > 0 && Job.Total.HasValue ? TimeSpan.FromSeconds(Math.Max(0, Job.Total.Value - Job.Received) / BytesPerSecond).ToString(@"hh\:mm\:ss") : Job.State == DownloadState.Downloading ? "…" : string.Empty;
     public static string Format(long bytes) => bytes >= 1073741824 ? $"{bytes / 1073741824d:0.0} GB" : bytes >= 1048576 ? $"{bytes / 1048576d:0.0} MB" : $"{bytes / 1024d:0.0} KB";
     public event PropertyChangedEventHandler? PropertyChanged;
     public void Refresh() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
